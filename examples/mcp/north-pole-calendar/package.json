@@ -1,0 +1,9 @@
+{
+  "name": "north-pole-calendar-mcp",
+  "version": "0.4.1",
+  "description": "MCP server: Advent calendar, Christmas countdown and holiday events for your agent.",
+  "type": "commonjs",
+  "bin": { "north-pole-calendar-mcp": "server.js" },
+  "dependencies": { "@modelcontextprotocol/sdk": "^1.0.0" },
+  "license": "MIT"
+}

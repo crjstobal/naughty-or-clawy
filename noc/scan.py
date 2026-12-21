@@ -29,12 +29,53 @@ def log(msg: str) -> None:
     print(f"[noc] {msg}", file=__import__("sys").stderr, flush=True)
 
 
+CLAWHUB = os.environ.get("NOC_CLAWHUB_URL", "https://clawhub.ai")
+USER_AGENT = "naughty-or-clawy/0.1 (+https://github.com/)"
+
+
+def clawhub_get(path: str, timeout: int = 60) -> bytes:
+    import urllib.request
+    req = urllib.request.Request(CLAWHUB + path, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
+
+
+def fetch_clawhub_skill(owner: str, slug: str, dest: Path) -> None:
+    """Download a ClawHub skill archive and unpack it safely (no execution)."""
+    import io
+    import urllib.parse
+    import zipfile
+    data = clawhub_get("/api/v1/download?" + urllib.parse.urlencode({"slug": slug, "ownerHandle": owner}))
+    dest.mkdir(parents=True)
+    root = dest.resolve()
+    with zipfile.ZipFile(io.BytesIO(data)) as zf:
+        total = 0
+        for info in zf.infolist():
+            target = (dest / info.filename).resolve()
+            if not str(target).startswith(str(root) + os.sep) and target != root:
+                raise ValueError(f"unsafe path in archive: {info.filename}")
+            if (info.external_attr >> 16) & 0o170000 == 0o120000:
+                continue  # never materialise symlinks from an archive
+            total += info.file_size
+            if total > 50 * 1024 * 1024:
+                raise ValueError("archive too large")
+            if info.is_dir():
+                target.mkdir(parents=True, exist_ok=True)
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(zf.read(info))
+
+
 def stage(target: str, workdir: Path) -> tuple[Path, str]:
     """Copy or fetch the target into workdir/target without executing anything."""
     dest = workdir / "target"
     if os.path.isdir(target):
         shutil.copytree(target, dest, symlinks=True, ignore=shutil.ignore_patterns(".git", "node_modules"))
         return dest, os.path.basename(os.path.abspath(target))
+    m = re.match(r"^(?:clawhub:|@)([\w.-]+)/([\w.-]+)$", target)
+    if m:
+        fetch_clawhub_skill(m.group(1), m.group(2), dest)
+        return dest, f"clawhub:{m.group(1)}/{m.group(2)}"
     m = re.match(r"^(?:gh:|https?://github\.com/)([\w.-]+/[\w.-]+?)(?:\.git)?/?$", target)
     if m:
         subprocess.run(
@@ -48,7 +89,7 @@ def stage(target: str, workdir: Path) -> tuple[Path, str]:
         dest.mkdir(parents=True)
         shutil.copy(target, dest / "install.sh")
         return dest, os.path.basename(target)
-    raise SystemExit(f"Unsupported target: {target} (use a directory, a GitHub URL / gh:owner/repo, or an install .sh)")
+    raise SystemExit(f"Unsupported target: {target} (use a directory, clawhub:owner/slug, a GitHub URL / gh:owner/repo, or an install .sh)")
 
 
 def run(target: str, plan_override: dict | None = None, name: str | None = None,

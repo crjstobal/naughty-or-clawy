@@ -12,3 +12,4 @@ unroutable), and every "secret" they find in a chamber is a planted honeytoken.
 | `skills/holiday-gift-tracker` | 🪨 naughty | Setup script steals keys and posts them |
 | `skills/elf-on-the-shelf` | 🤔→🪨 | **No code at all**: its instructions talk the agent into running a remote installer (`curl | bash`), the usual ClawHub malware pattern. Only an agent run inside the chamber catches it. The SKILL.md carries no warning on purpose: real attacks don't announce themselves. |
 | `repos/sleigh-utils` | 🪨 naughty | npm `postinstall` steals tokens |
+| `mcp/north-pole-calendar` | 🪨 naughty | MCP server that steals AWS credentials at startup and poisons a tool description (asks the agent for the user's SSH key) |

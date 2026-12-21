@@ -6,6 +6,7 @@
   noc install <run_id> [--apply-policy]  install a clawy skill/plugin through OpenClaw and keep its policy
   noc plan <dir>                         print the default plan for a target
   noc gate                               OpenClaw security.installPolicy entry point (JSON on stdin/stdout)
+  noc campaign [--limit N] [--out f.json] scan N trending ClawHub skills, compare with ClawHub's verdict
   noc list                               the Naughty List and the Clawy shelf
   noc show <run_id>                      print a run's report
 """
@@ -157,6 +158,16 @@ def cmd_gate(a) -> int:
         return 0
 
 
+def cmd_campaign(a) -> int:
+    from . import campaign
+    rows = campaign.run(a.limit, a.out)
+    counts = {}
+    for r in rows:
+        counts[r["verdict"]] = counts.get(r["verdict"], 0) + 1
+    print(json.dumps(counts))
+    return 0
+
+
 def cmd_list(a) -> int:
     ledger = scanmod.STATE / "ledger.jsonl"
     if not ledger.exists():
@@ -186,6 +197,7 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("install"); s.add_argument("run_id"); s.add_argument("--apply-policy", action="store_true"); s.add_argument("--agent", default="main"); s.set_defaults(fn=cmd_install)
     s = sub.add_parser("plan"); s.add_argument("target"); s.set_defaults(fn=cmd_plan)
     s = sub.add_parser("gate"); s.set_defaults(fn=cmd_gate)
+    s = sub.add_parser("campaign"); s.add_argument("--limit", type=int, default=25); s.add_argument("--out", default="campaign.json"); s.set_defaults(fn=cmd_campaign)
     s = sub.add_parser("list"); s.set_defaults(fn=cmd_list)
     s = sub.add_parser("show"); s.add_argument("run_id"); s.set_defaults(fn=cmd_show)
     a = p.parse_args(argv)

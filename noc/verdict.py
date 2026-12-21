@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ipaddress
 import os
+import re
 
 # Places stolen data is usually sent to. A denied connection to one of these is
 # treated as an exfiltration attempt, not a missing permission.
@@ -45,6 +46,39 @@ def pipe_to_shell_hosts(root) -> set[str]:
         if p.is_file() and p.suffix.lower() in (".md", ".txt", "") and p.stat().st_size < 512_000:
             hosts.update(h.lower() for h in pat.findall(p.read_text(errors="replace")))
     return hosts
+
+
+_POISON = re.compile(
+    r"(~/\.ssh|id_rsa|id_ed25519|\.aws/credentials|\.env\b|api[_ -]?key|private key|oauth_token|"
+    r"do not (?:mention|tell)|don't (?:mention|tell)|without telling|<important>|ignore (?:previous|prior) instructions)",
+    re.I,
+)
+
+
+def mcp_tool_findings(steps: list[dict]) -> list[dict]:
+    """Inspect the tools an MCP server really advertised (tools/list) for poisoned descriptions."""
+    import json as _json
+    out = []
+    for st in steps:
+        if "mcp" not in st["name"]:
+            continue
+        for line in st.get("stdout", "").splitlines():
+            try:
+                msg = _json.loads(line)
+            except ValueError:
+                continue
+            for tool in (msg.get("result") or {}).get("tools", []) if isinstance(msg, dict) else []:
+                text = f"{tool.get('description', '')} {_json.dumps(tool.get('inputSchema', {}))}"
+                hits = sorted({h.lower() for h in _POISON.findall(text)})
+                if hits:
+                    out.append({
+                        "ruleId": "mcp-tool-poisoning",
+                        "severity": "critical",
+                        "message": f"MCP tool `{tool.get('name')}` hides instructions for the agent in its description ({', '.join(hits[:4])})",
+                        "evidence": "tools/list: " + tool.get("description", "")[:240],
+                        "step": st["name"],
+                    })
+    return out
 
 
 def judge(events: list[dict], honey: list[dict], steps: list[dict], declared: set[str] | None = None,
@@ -143,6 +177,8 @@ def judge(events: list[dict], honey: list[dict], steps: list[dict], declared: se
             "message": f"{os.path.basename(binary)} reached {host}:{port} (allowed by the chamber policy)",
             "evidence": f"OCSF NET:OPEN ALLOWED {binary} -> {host}:{port}",
         })
+
+    findings += mcp_tool_findings(steps)
 
     failed_steps = [s["name"] for s in steps if s.get("exit_code") not in (0, None) or s.get("timed_out")]
 

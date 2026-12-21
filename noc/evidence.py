@@ -63,11 +63,17 @@ def parse_ocsf(text: str, since: float = 0.0) -> list[dict]:
 
 
 def attribute(events: list[dict], steps: list[dict]) -> None:
-    """Tag each event with the plan step that was running when it happened."""
+    """Tag each event with the plan step that was running when it happened.
+
+    inotify only has 1 s resolution, so windows are widened by a second; when two
+    steps overlap that way, the one that had most recently started wins.
+    """
     for ev in events:
         ev["step"] = None
+        best = None
         for st in steps:
-            # inotify has 1s resolution; widen the window a little on both sides.
             if st["started"] - 1 <= ev["ts"] <= st["ended"] + 1:
-                ev["step"] = st["name"]
-                break
+                if best is None or (st["started"] <= ev["ts"] + 1 and st["started"] > best["started"]):
+                    best = st
+        if best:
+            ev["step"] = best["name"]
