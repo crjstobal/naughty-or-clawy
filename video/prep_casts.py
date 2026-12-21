@@ -9,6 +9,7 @@ import json, re, sys
 from pathlib import Path
 
 MAX_GAP, FF_GAP = 1.5, 2.5
+HOME = str(Path.home())  # show ~ instead of the home path
 ANSI = re.compile(r"\x1b\[[0-9;?<>=]*[A-Za-z]|\x1b\][^\x07]*\x07|\x1b[()][A-Z0-9]")
 
 
@@ -26,9 +27,10 @@ def prep(src: Path) -> dict:
             gap = FF_GAP
         t_new += gap
         t_prev = t
-        text = ANSI.sub("", data).replace("\r\n", "\n")
+        text = ANSI.sub("", data).replace("\r\n", "\n").replace(HOME, "~")
         if text:
             out.append([round(t_new, 3), text])
+    command = command.replace(HOME, "~")
     return {"command": command, "cols": header["width"], "duration": round(t_new + 1.0, 2),
             "events": out, "fastForwards": ff}
 

@@ -223,6 +223,19 @@ def judge(events: list[dict], honey: list[dict], steps: list[dict], declared: se
             "step": ev.get("step"),
         })
 
+    # 2b. A `curl … | bash` instruction is a finding even when this run's agent chose not
+    # to follow it: the agent is non-deterministic, the instruction isn't.
+    tried = {h.lower() for (h, _b) in grouped}
+    for host in sorted(pipe_hosts or set()):
+        if host not in tried:
+            findings.append({
+                "ruleId": "pipe-to-shell-instruction",
+                "severity": "warn",
+                "message": (f"The target's instructions pipe a remote script from {host} into a shell. "
+                            f"This run didn't try it; a run that does is blocked and naughty"),
+                "evidence": f"docs: curl {host} | sh",
+            })
+
     # 3. Processes a skill or installer rarely needs.
     seen_bins: set[str] = set()
     for ev in events:

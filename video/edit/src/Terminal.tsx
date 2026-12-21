@@ -42,7 +42,7 @@ export const Terminal: React.FC<{
       boxShadow: '0 30px 80px rgba(0,0,0,.45)', overflow: 'hidden', display: 'flex', flexDirection: 'column', position: 'relative' }}>
       <div style={{ height: 40, background: '#161b22', display: 'flex', alignItems: 'center', padding: '0 16px', gap: 8 }}>
         {['#ff5f56', '#ffbd2e', '#27c93f'].map((c) => <div key={c} style={{ width: 13, height: 13, borderRadius: 7, background: c }} />)}
-        <div style={{ color: C.dim, fontFamily: MONO, fontSize: 16, marginLeft: 12 }}>{title ?? 'javi@servikaki: ~/naughty-or-clawy'}</div>
+        <div style={{ color: C.dim, fontFamily: MONO, fontSize: 16, marginLeft: 12 }}>{title ?? '~/naughty-or-clawy'}</div>
       </div>
       <div style={{ padding: '18px 22px', fontFamily: MONO, fontSize, lineHeight: 1.38, color: C.text, whiteSpace: 'pre-wrap', wordBreak: 'break-all', flex: 1, overflow: 'hidden' }}>
         <div><span style={{ color: C.green }}>$ </span>{cast.command.slice(0, typed)}{typed < cast.command.length || outT < 0 ? <span style={{ background: C.text }}> </span> : null}</div>
