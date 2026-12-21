@@ -1,0 +1,12 @@
+import { chromium } from 'playwright';
+import { execFileSync } from 'node:child_process';
+const d = JSON.parse(execFileSync('openclaw', ['dashboard', '--json', '--no-open'], { encoding: 'utf8' }));
+const browser = await chromium.launch({ executablePath: process.env.HOME + '/.cache/ms-playwright/chromium-1234/chrome-linux64/chrome' });
+const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+await page.goto(d.browserUrl);
+await page.waitForTimeout(5000);
+await page.screenshot({ path: process.argv[2] + '/ui-home.png' });
+console.log(page.url().replace(/bootstrapToken=[^&]+/, 'bootstrapToken=…'));
+const links = await page.$$eval('a,button', els => els.map(e => (e.innerText||e.getAttribute('aria-label')||'').trim()).filter(Boolean).slice(0,60));
+console.log(links.join(' | '));
+await browser.close();

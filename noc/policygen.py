@@ -49,16 +49,21 @@ def build(target: str, events: list[dict], extra_allow: list[dict] | None = None
     ]
     if endpoints:
         lines.append("network_policies:")
-    for (host, port), ep in sorted(endpoints.items()):
+    by_host: dict[str, dict[int, dict]] = defaultdict(dict)
+    for (host, port), ep in endpoints.items():
+        by_host[host][port] = ep
+    for host, ports in sorted(by_host.items()):
+        if 443 in ports:
+            ports.pop(80, None)  # TLS is there; don't hand out plaintext HTTP too
         seen = methods.get(host, set())
-        access = ep["access"] or ("read-only" if seen <= {"GET", "HEAD", "OPTIONS"} else "read-write")
         name = "allow_" + "".join(c if c.isalnum() else "_" for c in host)
-        lines += [
-            f"  {name}:",
-            "    endpoints:",
-            f"      - {{ host: {host}, port: {port}, protocol: rest, enforcement: enforce, access: {access} }}",
-        ]
-        if ep["binaries"]:
+        lines += [f"  {name}:", "    endpoints:"]
+        binaries: set[str] = set()
+        for port, ep in sorted(ports.items()):
+            access = ep["access"] or ("read-only" if seen <= {"GET", "HEAD", "OPTIONS"} else "read-write")
+            lines.append(f"      - {{ host: {host}, port: {port}, protocol: rest, enforcement: enforce, access: {access} }}")
+            binaries |= ep["binaries"]
+        if binaries:
             lines.append("    binaries:")
-            lines += [f"      - path: {b}" for b in sorted(ep["binaries"])]
+            lines += [f"      - path: {b}" for b in sorted(binaries)]
     return "\n".join(lines) + "\n"

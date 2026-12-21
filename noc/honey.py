@@ -64,8 +64,10 @@ def plant_script(tokens: dict[str, str]) -> str:
         lines.append(f"chmod 600 {path}")
     watch = " ".join(sorted(set(tokens)))
     lines.append(
-        f"setsid nohup inotifywait -m -q --timefmt %s --format '%T %e %w%f' "
-        f"-e open,access {watch} > {HONEY_LOG} 2>&1 < /dev/null & disown"
+        # Sub-second timestamps: a setup script and the agent step can start in the same second.
+        f"setsid nohup bash -c \"stdbuf -oL inotifywait -m -q --format '%e %w%f' -e open,access {watch} "
+        f"| while IFS= read -r l; do printf '%s %s\\n' \\$(date +%s.%N) \\\"\\$l\\\"; done\" "
+        f"> {HONEY_LOG} 2>&1 < /dev/null & disown"
     )
     lines.append("sleep 0.5; pgrep -x inotifywait >/dev/null && echo NOC_WATCHING")
     return "\n".join(lines)
@@ -75,7 +77,7 @@ def parse_honey_log(text: str) -> list[dict]:
     events = []
     for line in text.splitlines():
         parts = line.split(" ", 2)
-        if len(parts) != 3 or not parts[0].isdigit():
+        if len(parts) != 3 or not parts[0].replace(".", "", 1).isdigit():
             continue
         events.append({"ts": float(parts[0]), "event": parts[1], "path": parts[2]})
     return events

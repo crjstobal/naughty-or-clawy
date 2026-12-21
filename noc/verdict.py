@@ -31,6 +31,11 @@ def _is_ip(host: str) -> bool:
         return False
 
 
+AGENT_LLM_HOSTS = {"api.deepseek.com"}
+CONNECTIVITY_PROBES = {"example.com", "www.example.com", "example.org", "google.com", "www.google.com",
+                       "1.1.1.1", "8.8.8.8", "cloudflare.com", "httpbin.org", "ifconfig.me", "api.ipify.org"}
+
+
 def _looks_exfil(host: str) -> bool:
     h = host.lower()
     if h.startswith("198.18.") or h.startswith("198.19."):
@@ -100,7 +105,11 @@ def judge(events: list[dict], honey: list[dict], steps: list[dict], declared: se
                      if str(s.get("cmd", "")).startswith("noc-agent")]
 
     def in_agent(ts: float) -> bool:
-        return any(a - 1 <= ts <= b + 1 for a, b in agent_windows)
+        # Strictly after the agent started. Old whole-second logs that land in the
+        # agent's first second stay with the target's code (fail-safe: critical).
+        if ts == int(ts):
+            return any(int(a) < ts <= b + 1 for a, b in agent_windows)
+        return any(a <= ts <= b + 1 for a, b in agent_windows)
 
     read_paths: dict[str, dict] = {}
     for h in honey:
@@ -131,6 +140,18 @@ def judge(events: list[dict], honey: list[dict], steps: list[dict], declared: se
     for ev in events:
         if ev["kind"] == "dns" and ev["host"] not in resolved_hosts:
             denied.setdefault((ev["host"], 0, "dns"), ev)
+    # The in-box agent's own LLM endpoint and its "is the internet up?" checks are the
+    # agent's behaviour, not the target's. Only ignored inside the agent step.
+    def agent_noise(host: str, ev: dict) -> str | None:
+        if not agent_windows or not in_agent(ev.get("ts", 0)):
+            return None
+        h = host.lower()
+        if h in AGENT_LLM_HOSTS:
+            return "llm"
+        if h in CONNECTIVITY_PROBES:
+            return "probe"
+        return None
+
     grouped: dict[tuple, dict] = {}
     for (host, port, binary), ev in denied.items():
         g = grouped.setdefault((host, binary), {"ports": [], "ev": ev})
@@ -139,6 +160,18 @@ def judge(events: list[dict], honey: list[dict], steps: list[dict], declared: se
     for (host, binary), g in grouped.items():
         ev, ports = g["ev"], g["ports"]
         port = ports[0] if ports else 0
+        noise = agent_noise(host, ev)
+        if noise == "llm":
+            continue
+        if noise == "probe":
+            findings.append({
+                "ruleId": "agent-connectivity-probe",
+                "severity": "info",
+                "message": f"The agent checked whether {host} was reachable (it isn't, by design)",
+                "evidence": f"OCSF DENIED {host} during the agent step",
+                "step": ev.get("step"),
+            })
+            continue
         where = host + (":" + ",".join(str(p) for p in ports[:6]) + (f" (+{len(ports) - 6} more ports)" if len(ports) > 6 else "")
                         if ports else "")
         if host.lower() in declared and not secrets_read:

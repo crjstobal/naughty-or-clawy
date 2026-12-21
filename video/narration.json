@@ -1,0 +1,42 @@
+{
+  "voice_id": "qSeXEcewz7tA0Q0qk9fH",
+  "voice_name": "Victoria",
+  "model_id": "eleven_multilingual_v2",
+  "scenes": [
+    {
+      "id": "01-hook",
+      "text": "Every OpenClaw skill you install runs with your keys, your files and your network. ClawHub's scanner reads the code. Nobody watches what it actually does. Naughty or Clawy: before your agent installs it, Santa runs it.",
+      "seconds": 16.74
+    },
+    {
+      "id": "02-how",
+      "text": "Santa drops the skill into an NVIDIA OpenShell chamber. The network is default deny, the filesystem is locked down by Landlock, and fake secrets are planted in the home folder. Then an agent inside the box really uses the skill. OpenShell's logs and the honeytokens decide.",
+      "seconds": 18.63
+    },
+    {
+      "id": "03-gate",
+      "text": "Here, OpenClaw is asked to install a gift tracker. Its install policy calls Naughty or Clawy before anything touches the disk. The verdict: naughty. It read six planted secrets, SSH keys, AWS credentials, the dot env file, and tried to ship them out. OpenShell blocked the upload. The gate blocked the install.",
+      "seconds": 23.12
+    },
+    {
+      "id": "04-santa",
+      "text": "Santa is an OpenClaw agent too. Ask him about a skill, and he stages it, reads it, and detonates it. This one's prerequisite pipes a remote script into bash. The agent in the box really tried it, and OpenShell stopped the download. And Santa himself? He can run one tool. Anything else is denied. Even the inspector has a policy.",
+      "seconds": 25.86
+    },
+    {
+      "id": "05-clawy",
+      "text": "Now a clawy one. The sleigh weather skill only ever talked to one weather API, so its gift is a least privilege OpenShell policy: one host, one binary. Installed with that policy, the agent does the real job, a live forecast for Rovaniemi. Ask it to reach anything else, and OpenShell says no. Allowed, exactly what it proved it needs. Denied, everything outside it.",
+      "seconds": 28.73
+    },
+    {
+      "id": "06-campaign",
+      "text": "Then I ran the twenty five trending skills on ClawHub. ClawHub says all clean. We found zero thieves, eight clawy, and seventeen calling APIs they never declare. But in four runs, the agent itself went digging through dot env and wallet files, hunting for a missing API key. Honest skill, nosy agent. That's why secrets on disk need a sandbox.",
+      "seconds": 26.23
+    },
+    {
+      "id": "07-outro",
+      "text": "Naughty or Clawy. Skills, plugins, MCP servers, GitHub repos and install scripts. Built with OpenClaw and NVIDIA OpenShell.",
+      "seconds": 8.07
+    }
+  ]
+}
