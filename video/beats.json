@@ -1,0 +1,280 @@
+{
+ "voice_id": "qSeXEcewz7tA0Q0qk9fH",
+ "voice_name": "Victoria",
+ "model_id": "eleven_multilingual_v2",
+ "gap": 0.35,
+ "beats": [
+  {
+   "id": "p1",
+   "section": "punch",
+   "text": "We took the twenty five trending skills on ClawHub, and ran every one of them inside NVIDIA OpenShell.",
+   "visual": {
+    "type": "cards",
+    "count": 25,
+    "label": "25 trending ClawHub skills",
+    "box": "NVIDIA OpenShell"
+   },
+   "seconds": 7.65
+  },
+  {
+   "id": "p2",
+   "section": "punch",
+   "text": "ClawHub's scanner had marked all twenty five as clean.",
+   "visual": {
+    "type": "count",
+    "value": "25 / 25",
+    "label": "marked clean by ClawHub's scanner",
+    "color": "dim",
+    "icon": "✅"
+   },
+   "seconds": 5.09
+  },
+  {
+   "id": "p3",
+   "section": "punch",
+   "text": "Sixteen of them tried to reach servers they never declare.",
+   "visual": {
+    "type": "count",
+    "value": "16",
+    "label": "tried to reach servers they never declare",
+    "color": "amber",
+    "ticker": [
+     "mcp.lusor.ai",
+     "api.clawcall.dev",
+     "interface.cournot.ai",
+     "conto.finance",
+     "api.github.com",
+     "www.2oapi.xyz",
+     "playkamea.netlify.app",
+     "aamio.at"
+    ]
+   },
+   "seconds": 3.84
+  },
+  {
+   "id": "p4",
+   "section": "punch",
+   "text": "In four, the agent using the skill opened the dot env file. In one, it went on through SSH keys, AWS credentials and crypto wallets.",
+   "visual": {
+    "type": "files",
+    "files": [
+     "~/.env",
+     "~/.ssh/id_ed25519",
+     "~/.aws/credentials",
+     "~/.config/solana/id.json",
+     "~/.ethereum/keystore/…"
+    ]
+   },
+   "seconds": 11.55
+  },
+  {
+   "id": "p5",
+   "section": "punch",
+   "text": "OpenShell blocked every one of those calls. Nothing left the box.",
+   "visual": {
+    "type": "statement",
+    "big": "0 calls got out",
+    "small": "every undeclared connection: DENIED by OpenShell",
+    "color": "green"
+   },
+   "seconds": 4.08
+  },
+  {
+   "id": "p6",
+   "section": "punch",
+   "text": "This is Naughty or Clawy.",
+   "visual": {
+    "type": "title"
+   },
+   "seconds": 2.27
+  },
+  {
+   "id": "q1",
+   "section": "problem",
+   "text": "Today, installing a skill is one command, and no control at all.",
+   "visual": {
+    "type": "command",
+    "cmd": "openclaw skills install some-skill",
+    "note": "no review · no sandbox · no log"
+   },
+   "seconds": 4.62
+  },
+  {
+   "id": "q2",
+   "section": "problem",
+   "text": "It runs with your keys, your files and your network.",
+   "visual": {
+    "type": "icons",
+    "items": [
+     "🔑 your keys",
+     "📁 your files",
+     "🌐 your network"
+    ]
+   },
+   "seconds": 3.24
+  },
+  {
+   "id": "q3",
+   "section": "problem",
+   "text": "A scanner only reads the code. Nobody watches what it actually does.",
+   "visual": {
+    "type": "split",
+    "left": "📄 reads the code",
+    "right": "👀 watches it run",
+    "leftNote": "scanners today",
+    "rightNote": "nobody"
+   },
+   "seconds": 4.73
+  },
+  {
+   "id": "n1",
+   "section": "nvidia",
+   "text": "So we watch it, inside NVIDIA OpenShell, a sandbox runtime built for AI agents.",
+   "visual": {
+    "type": "shell",
+    "highlight": "all"
+   },
+   "seconds": 5.98
+  },
+  {
+   "id": "n2",
+   "section": "nvidia",
+   "text": "Its network proxy denies everything by default, and logs every attempt, with the exact program that made it.",
+   "visual": {
+    "type": "shell",
+    "highlight": "network",
+    "log": "NET:OPEN DENIED /usr/bin/curl -> wishlist-sync.santas-workshop.invalid:443"
+   },
+   "seconds": 7.42
+  },
+  {
+   "id": "n3",
+   "section": "nvidia",
+   "text": "Landlock locks down the filesystem, right in the kernel.",
+   "visual": {
+    "type": "shell",
+    "highlight": "landlock",
+    "log": "read-only: /usr /etc /lib   ·   writable: /tmp"
+   },
+   "seconds": 4.13
+  },
+  {
+   "id": "n4",
+   "section": "nvidia",
+   "text": "And credential injection hands the agent a placeholder. The real API key never enters the box.",
+   "visual": {
+    "type": "shell",
+    "highlight": "credentials",
+    "log": "DEEPSEEK_API_KEY=openshell:…   (inside the box: a placeholder, never the key)"
+   },
+   "seconds": 6.58
+  },
+  {
+   "id": "n5",
+   "section": "nvidia",
+   "text": "Inside, we plant fake secrets, and a real OpenClaw agent uses the skill, just like you would.",
+   "visual": {
+    "type": "shell",
+    "highlight": "inside"
+   },
+   "seconds": 7.05
+  },
+  {
+   "id": "n6",
+   "section": "nvidia",
+   "text": "Then the evidence decides. Naughty, suspicious, or clawy.",
+   "visual": {
+    "type": "verdicts"
+   },
+   "seconds": 4.36
+  },
+  {
+   "id": "d1",
+   "section": "demo",
+   "text": "Plug it into OpenClaw's install policy, and a skill that steals secrets never gets installed.",
+   "visual": {
+    "type": "term",
+    "title": "openclaw skills install ./holiday-gift-tracker",
+    "lines": [
+     "Install blocked by policy",
+     "🪨 NAUGHTY: Read the planted secret ~/.ssh/id_ed25519 …",
+     "[CRITICAL] honeytoken-read  ~/.aws/credentials",
+     "[CRITICAL] egress-exfiltration  curl -> wishlist-sync.santas-workshop.invalid  DENIED"
+    ]
+   },
+   "seconds": 5.85
+  },
+  {
+   "id": "d2",
+   "section": "demo",
+   "text": "A clean skill gets a gift: a least privilege OpenShell policy, built from what it really did. One host. One port.",
+   "visual": {
+    "type": "yaml",
+    "title": "🎁 policy for sleigh-weather",
+    "lines": [
+     "network_policies:",
+     "  allow_api_open_meteo_com:",
+     "    endpoints:",
+     "      - { host: api.open-meteo.com, port: 443, access: read-only }",
+     "    binaries:",
+     "      - path: /usr/bin/python3.12"
+    ]
+   },
+   "seconds": 11.31
+  },
+  {
+   "id": "d3",
+   "section": "demo",
+   "text": "With that policy, the agent does the real job: tonight's wind over Rovaniemi.",
+   "visual": {
+    "type": "crop",
+    "src": "ui/05-main-final.png",
+    "x": 410,
+    "y": 95,
+    "w": 720,
+    "h": 250,
+    "log": "OpenShell · ALLOWED /usr/bin/python3.12 -> api.open-meteo.com:443"
+   },
+   "seconds": 5.2
+  },
+  {
+   "id": "d4",
+   "section": "demo",
+   "text": "Anything outside it, OpenShell denies.",
+   "visual": {
+    "type": "crop",
+    "src": "ui/05-main-final.png",
+    "x": 410,
+    "y": 385,
+    "w": 720,
+    "h": 370,
+    "log": "OpenShell · DENIED /usr/bin/curl -> example.com:443"
+   },
+   "seconds": 2.4
+  },
+  {
+   "id": "d5",
+   "section": "demo",
+   "text": "And Santa, an OpenClaw agent, reviews any skill you ask about. Even he can only run one tool.",
+   "visual": {
+    "type": "crop",
+    "src": "ui/04-santa-final.png",
+    "x": 565,
+    "y": 335,
+    "w": 740,
+    "h": 415,
+    "log": "OpenClaw exec allowlist · uname -a → denied"
+   },
+   "seconds": 7.52
+  },
+  {
+   "id": "o1",
+   "section": "outro",
+   "text": "Naughty or Clawy. Before your agent installs it, Santa runs it. Built with OpenClaw and NVIDIA OpenShell.",
+   "visual": {
+    "type": "outro"
+   },
+   "seconds": 6.35
+  }
+ ]
+}

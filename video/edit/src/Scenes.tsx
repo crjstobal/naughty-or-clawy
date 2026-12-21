@@ -129,13 +129,17 @@ const Ocsf: React.FC<{ file: string; at: number }> = ({ file, at }) => {
       continueRender(h);
     }).catch(() => continueRender(h));
   }, [file, h]);
-  const uniq = Array.from(new Set(lines)).slice(-3);
+  // The two lines the narration is about: the task's API allowed, everything else denied.
+  const allowed = lines.find((l) => l.startsWith('ALLOWED') && /open-meteo/.test(l));
+  const denied = lines.find((l) => l.startsWith('DENIED') && /example\.com/.test(l) && /curl/.test(l))
+    ?? lines.find((l) => l.startsWith('DENIED') && /example\.com/.test(l));
+  const uniq = [allowed, denied].filter(Boolean) as string[];
   return (
     <div style={{ position: 'absolute', left: 80, right: 80, bottom: 40 }}>
       {uniq.map((l, i) => (
         <Pop key={l} at={at + i * 0.6}>
           <div style={{ fontFamily: MONO, fontSize: 30, fontWeight: 700, padding: '10px 22px', marginTop: 10, borderRadius: 10,
-            background: l.startsWith('ALLOWED') ? 'rgba(34,197,94,.16)' : 'rgba(239,68,68,.16)',
+            background: l.startsWith('ALLOWED') ? '#0c2417' : '#2a0f12',
             color: l.startsWith('ALLOWED') ? C.green : C.red, border: `2px solid ${l.startsWith('ALLOWED') ? C.green : C.red}` }}>
             OpenShell · {l}
           </div>
@@ -166,7 +170,7 @@ export const Clawy: React.FC<{ casts: { file: string; speed: number; seconds: nu
         })}
       </Sequence>
       <Sequence from={Math.round(termEnd * fps)}>
-        <div style={{ position: 'absolute', left: 260, right: 260, top: 160 }}>
+        <div style={{ position: 'absolute', left: 400, right: 400, top: 150 }}>
           <FastVideo file={ui.file} slices={ui.slices} />
         </div>
         <Ocsf file={ocsf} at={Math.max(0, seconds - termEnd - 7)} />
@@ -183,7 +187,7 @@ export const Campaign: React.FC<{ campaign: any }> = ({ campaign: c }) => {
     const w = interpolate(frame, [at * fps, (at + 1) * fps], [0, (n / c.total) * 1100], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
     return (
       <div style={{ display: 'flex', alignItems: 'center', gap: 24, marginTop: 26 }}>
-        <div style={{ width: 380, fontSize: 38, fontWeight: 800, color }}>{label}</div>
+        <div style={{ width: 470, fontSize: 38, fontWeight: 800, color }}>{label}</div>
         <div style={{ height: 56, width: w, background: color, borderRadius: 10 }} />
         <div style={{ fontSize: 46, fontWeight: 900 }}>{frame > (at + 0.6) * fps ? n : ''}</div>
       </div>

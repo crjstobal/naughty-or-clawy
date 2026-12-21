@@ -3,6 +3,7 @@ import { Audio, Composition, Series, staticFile } from 'remotion';
 import timeline from './timeline.json';
 import { FPS, H, W } from './theme';
 import { Campaign, Clawy, Gate, Hook, How, Outro, Santa } from './Scenes';
+import { BeatsVideo, totalFrames } from './Beats';
 
 const Video: React.FC = () => (
   <Series>
@@ -27,5 +28,8 @@ const Video: React.FC = () => (
 );
 
 export const Root: React.FC = () => (
+  <>
+  <Composition id="NaughtyOrClawy2" component={BeatsVideo} durationInFrames={totalFrames} fps={FPS} width={W} height={H} />
   <Composition id="NaughtyOrClawy" component={Video} durationInFrames={Math.round(timeline.total * FPS)} fps={FPS} width={W} height={H} />
+  </>
 );

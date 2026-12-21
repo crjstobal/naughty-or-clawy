@@ -14,3 +14,5 @@ video/casts/
 video/ui/
 video/record_rest.log
 video/santa*.log
+video/voice2/
+video/out/
