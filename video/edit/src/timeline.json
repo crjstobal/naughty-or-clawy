@@ -1,0 +1,43 @@
+{
+ "fps": 30,
+ "scenes": [
+  {
+   "id": "01-hook",
+   "voice": "voice/01-hook.mp3",
+   "seconds": 17.54
+  },
+  {
+   "id": "02-how",
+   "voice": "voice/02-how.mp3",
+   "seconds": 19.43
+  },
+  {
+   "id": "03-gate",
+   "voice": "voice/03-gate.mp3",
+   "seconds": 23.92,
+   "cast": {
+    "file": "03-gate-install",
+    "speed": 1
+   }
+  },
+  {
+   "id": "06-campaign",
+   "voice": "voice/06-campaign.mp3",
+   "seconds": 27.03,
+   "campaign": {
+    "total": 25,
+    "clawhubClean": 25,
+    "clawy": 8,
+    "suspicious": 17,
+    "naughty": 0,
+    "agentSecretHunt": 4
+   }
+  },
+  {
+   "id": "07-outro",
+   "voice": "voice/07-outro.mp3",
+   "seconds": 8.87
+  }
+ ],
+ "total": 96.79
+}
