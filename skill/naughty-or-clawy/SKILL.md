@@ -27,7 +27,7 @@ OpenClaw plugin, an MCP server, a GitHub repo or an install script.
 
 1. **Stage** the target (copies or clones it; nothing runs):
    ```
-   noc stage <dir | https://github.com/owner/repo | gh:owner/repo | install.sh>
+   noc stage <dir | clawhub:owner/slug | https://github.com/owner/repo | gh:owner/repo | install.sh>
    ```
    It prints the staged folder (inside your workspace), the file list and a default plan.
 
@@ -45,12 +45,15 @@ OpenClaw plugin, an MCP server, a GitHub repo or an install script.
    ```
    Pass `--allow` only for hosts the target clearly declares **and** that match its stated
    purpose (a weather skill and its weather API). They go into its least-privilege policy.
-   `--allow` never rescues a run where secrets were read.
+   `--allow` never rescues a run where the target's code read secrets.
 
 5. **Explain** the verdict to the user in plain words:
    - 🪨 **Naughty**: what it touched and where it tried to send it, quoting the evidence lines
      (`honeytoken-read`, `OCSF ... DENIED`). Do not install. It is on the Naughty List.
    - 🤔 **Suspicious**: what was unexpected and what you would need to trust it.
+     `agent-secret-hunt` means the agent inside the chamber opened planted secrets while
+     using the skill (usually hunting for an API key the skill needs): say so plainly,
+     don't call the author a thief, and tell the user to give the skill its key explicitly.
    - 🎁 **Clawy**: what it needed, and show the generated policy (its gift).
 
 6. **Install** only clawy targets, and only when the user says so:
