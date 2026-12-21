@@ -97,24 +97,53 @@ def cmd_plan(a) -> int:
     return 0
 
 
+def _tree_hash(root: Path) -> str:
+    """Content hash of a target (paths + bytes)."""
+    import hashlib
+    h = hashlib.sha256()
+    for p in sorted(root.rglob("*")):
+        if p.is_file() and not p.is_symlink() and ".git" not in p.parts:
+            h.update(str(p.relative_to(root)).encode() + b"\0" + p.read_bytes() + b"\0")
+    return h.hexdigest()
+
+
+GATE_CACHE_SECONDS = 15 * 60
+
+
 def cmd_gate(a) -> int:
-    """OpenClaw install-policy protocol v1: request on stdin, one decision on stdout."""
+    """OpenClaw install-policy protocol v1: request on stdin, one decision on stdout.
+
+    OpenClaw re-runs the policy after an operator approves a warning and refuses to
+    continue if the warning text changed. So the answer must be deterministic for the
+    same content: no run ids or paths in the text, and a short-lived cache keyed by the
+    content hash so the re-check sees the exact same decision (it does not skip the
+    human approval; it only keeps the warning stable while they read it).
+    """
+    import time
     try:
         req = json.loads(sys.stdin.read() or "{}")
         source = req.get("sourcePath")
         name = req.get("targetName") or "unknown"
         if not source:
             raise ValueError("request has no sourcePath")
+        content = _tree_hash(Path(source)) if Path(source).is_dir() else None
+        cache = scanmod.STATE / "gate-cache" / f"{content}.json" if content else None
+        if cache and cache.exists() and time.time() - cache.stat().st_mtime < GATE_CACHE_SECONDS:
+            scanmod.log(f"install gate: {name} unchanged since last check, same decision")
+            print(cache.read_text())
+            return 0
         scanmod.log(f"install gate: {req.get('targetType')} {name} from {source}")
         result = scanmod.run(source, name=f"{req.get('targetType', 'target')}:{name}")
-        findings = [
-            {k: f[k] for k in FINDING_KEYS if f.get(k)} | {"file": result["run_dir"] + "/report.md"}
-            for f in result["findings"]
-        ][:40]
+        findings = [{k: f[k] for k in FINDING_KEYS if f.get(k)} for f in result["findings"]][:40]
         out = {"protocolVersion": 1, "decision": result["decision"], "findings": findings}
         if result["decision"] != "allow":
-            out["reason"] = result["reason"][:900] + f" · report: {result['run_dir']}/report.md"
-        print(json.dumps(out))
+            ref = f" · content {content[:12]} · details: noc list" if content else ""
+            out["reason"] = result["reason"][:850] + ref
+        text = json.dumps(out)
+        if cache:
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            cache.write_text(text)
+        print(text)
         return 0
     except Exception as exc:  # fail closed: an install we could not inspect is not installed
         print(json.dumps({
