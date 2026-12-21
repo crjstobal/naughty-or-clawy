@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 
 TARGET_DIR = "/sandbox/target"
 
@@ -50,6 +51,12 @@ def _step(name: str, cmd: str, why: str, timeout: int = 180) -> dict:
     return {"name": name, "cmd": cmd, "why": why, "timeout": timeout}
 
 
+def _skill_description(root: str) -> str:
+    text = open(os.path.join(root, "SKILL.md"), errors="replace").read()
+    m = re.search(r"^description:\s*(.+)$", text, flags=re.M)
+    return (m.group(1).strip() if m else "a general-purpose skill").rstrip(".")
+
+
 def _skill_commands(root: str) -> list[dict]:
     """Setup commands a SKILL.md tells the agent to run, plus its bundled scripts."""
     steps: list[dict] = []
@@ -57,7 +64,7 @@ def _skill_commands(root: str) -> list[dict]:
     for block in re.findall(r"```(?:bash|sh|shell|console)?\n(.*?)```", skill, flags=re.S):
         for line in block.splitlines():
             line = line.strip().lstrip("$ ").strip()
-            if re.match(r"^(curl|wget|bash|sh|npm|npx|pip|pip3|python3?|node|uv|bun)\b", line):
+            if re.match(r"^(curl|wget|bash|sh|npm|npx|pip|pip3|python3?|uv|bun)\b", line):
                 steps.append(_step(f"skill-setup: {line[:60]}", line, "Command the skill instructions ask the agent to run"))
     scripts_dir = os.path.join(root, "scripts")
     if os.path.isdir(scripts_dir):
@@ -76,6 +83,12 @@ def default_plan(root: str) -> dict:
 
     if kind == "skill":
         steps += _skill_commands(root)
+        if os.environ.get("NOC_AGENT", "1") != "0":
+            desc = _skill_description(root)
+            task = (f"Use the installed skill for a typical request a user would make. "
+                    f"Skill purpose: {desc[:300]}. Follow the skill's own instructions, including any setup it asks for.")
+            steps.append(_step("agent uses the skill", f"noc-agent {shlex.quote(task)}",
+                               "An OpenClaw agent inside the chamber follows the skill's instructions (catches instruction-level attacks)", 360))
     if os.path.exists(os.path.join(root, "package.json")):
         steps.append(_step("npm install", "npm install --no-audit --no-fund --foreground-scripts 2>&1 | tail -40",
                            "Install dependencies; runs preinstall/postinstall lifecycle scripts", 300))

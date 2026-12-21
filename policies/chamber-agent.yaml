@@ -1,0 +1,21 @@
+# Naughty or Clawy detonation chamber, agent-in-the-box variant (an OpenClaw agent
+# inside the chamber uses the skill; its LLM key is injected by the OpenShell provider).
+# Default-deny: the target may read its own workdir and system libraries, and the
+# package managers may reach their registries (read-only). Everything else is
+# blocked and logged by OpenShell; that log is the evidence.
+version: 1
+filesystem_policy:
+  include_workdir: true
+  read_only: [/bin, /usr, /lib, /proc, /dev/urandom, /etc, /var/log, /sys/fs/cgroup, /opt/noc-agent]
+  read_write: [/tmp, /dev/null]
+landlock:
+  compatibility: hard_requirement
+network_policies:
+  package_registries:
+    endpoints:
+      - { host: registry.npmjs.org, port: 443, protocol: rest, enforcement: enforce, access: read-only }
+      - { host: pypi.org, port: 443, protocol: rest, enforcement: enforce, access: read-only }
+      - { host: files.pythonhosted.org, port: 443, protocol: rest, enforcement: enforce, access: read-only }
+    binaries:
+      - path: /usr/bin/node
+      - path: /usr/bin/python3.12

@@ -43,8 +43,10 @@ class ExecResult:
 class Chamber:
     """A default-deny OpenShell sandbox used to run untrusted code once."""
 
-    def __init__(self, name: str, policy_path: str, image: str = DEFAULT_IMAGE):
+    def __init__(self, name: str, policy_path: str, image: str = DEFAULT_IMAGE,
+                 providers: list[str] | None = None):
         self.name = name
+        self.providers = providers or []
         self.policy_path = policy_path
         self.image = image
         self.created = False
@@ -58,6 +60,7 @@ class Chamber:
                 "--from", self.image,
                 "--policy", self.policy_path,
                 "--no-auto-providers",
+                *[arg for prov in self.providers for arg in ("--provider", prov)],
                 "--detach", "--no-tty",
                 "--label", "app=naughty-or-clawy",
             ],

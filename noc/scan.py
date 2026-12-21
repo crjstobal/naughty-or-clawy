@@ -18,6 +18,9 @@ from .plan import TARGET_DIR, default_plan
 
 PKG_ROOT = Path(__file__).resolve().parent.parent
 CHAMBER_POLICY = os.environ.get("NOC_CHAMBER_POLICY", str(PKG_ROOT / "policies" / "chamber.yaml"))
+AGENT_POLICY = os.environ.get("NOC_AGENT_POLICY", str(PKG_ROOT / "policies" / "chamber-agent.yaml"))
+AGENT_IMAGE = os.environ.get("NOC_AGENT_IMAGE", "naughty-or-clawy/sandbox:agent")
+AGENT_PROVIDER = os.environ.get("NOC_AGENT_PROVIDER", "deepseek")
 STATE = Path(os.environ.get("NOC_STATE_DIR", Path.home() / ".local/share/naughty-or-clawy"))
 
 
@@ -58,14 +61,22 @@ def run(target: str, plan_override: dict | None = None, name: str | None = None,
     with tempfile.TemporaryDirectory(prefix="noc-") as tmp:
         staged, label = stage(target, Path(tmp))
         label = name or label
+        pipe_hosts = verdict.pipe_to_shell_hosts(staged)
         plan = plan_override or default_plan(str(staged))
         (out / "plan.json").write_text(json.dumps(plan, indent=2))
         log(f"target={label} kind={plan.get('kind')} steps={len(plan['steps'])} run={run_id}")
 
-        chamber = Chamber("noc-" + run_id.replace("-", "")[-12:], CHAMBER_POLICY)
+        agent_mode = any(st["cmd"].lstrip().startswith("noc-agent") for st in plan["steps"])
+        if agent_mode:
+            # Agent-in-the-box: an OpenClaw agent inside the chamber uses the skill. Its LLM
+            # key is injected by OpenShell's provider proxy; the skill only sees a placeholder.
+            chamber = Chamber("noc-" + run_id.replace("-", "")[-12:], AGENT_POLICY,
+                              image=AGENT_IMAGE, providers=[AGENT_PROVIDER])
+        else:
+            chamber = Chamber("noc-" + run_id.replace("-", "")[-12:], CHAMBER_POLICY)
         steps: list[dict] = []
         with chamber:
-            log(f"chamber {chamber.name} ready (default-deny policy)")
+            log(f"chamber {chamber.name} ready (default-deny policy{', agent-in-the-box' if agent_mode else ''})")
             chamber.upload(str(staged), "/sandbox/")
             tokens = honey.make_tokens(canary)
             planted = chamber.exec(honey.plant_script(tokens), timeout=60)
@@ -93,10 +104,10 @@ def run(target: str, plan_override: dict | None = None, name: str | None = None,
     evidence.attribute(events, steps)
     evidence.attribute(honey_events, steps)
     declared = {a.split(':')[0] for a in (allow or [])}
-    result = verdict.judge(events, honey_events, steps, declared)
+    result = verdict.judge(events, honey_events, steps, declared, pipe_hosts)
     result.update({
         "target": label, "source": target, "kind": plan.get("kind"), "run_id": run_id,
-        "canary": canary, "run_dir": str(out),
+        "canary": canary, "run_dir": str(out), "agent_mode": agent_mode,
         "reason": verdict.reason(result, label),
     })
     (out / "steps.json").write_text(json.dumps(steps, indent=2))

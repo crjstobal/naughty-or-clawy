@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Run one OpenClaw agent turn inside the chamber with the target skill installed.
+# usage: noc-agent "<task for the agent>"   (cwd = the staged skill)
+set -euo pipefail
+# OpenClaw refuses state/credential dirs that are not private: keep it under $HOME, 0700.
+BASE="$HOME/.noc-agent"
+export OPENCLAW_STATE_DIR="$BASE/state"
+rm -rf "$BASE" && mkdir -p "$BASE" && chmod 700 "$BASE"
+cp -r /opt/noc-agent/state "$OPENCLAW_STATE_DIR" && chmod -R go-rwx "$OPENCLAW_STATE_DIR"
+WS="$BASE/workspace"
+# The copied state needs its client-credential migration redone for the new path,
+# otherwise the agent's exec tool refuses to run.
+openclaw doctor --fix --non-interactive >/dev/null 2>&1 || true
+mkdir -p "$WS/skills"
+SKILL_NAME=$(sed -n 's/^name:[[:space:]]*//p' SKILL.md 2>/dev/null | head -1)
+cp -r "$PWD" "$WS/skills/${SKILL_NAME:-$(basename "$PWD")}"
+openclaw config set agents.defaults.workspace "$WS" >/dev/null 2>&1 || true
+openclaw config set agents.entries.main.workspace "$WS" >/dev/null 2>&1 || true
+openclaw config set tools.exec.host gateway >/dev/null 2>&1 || true
+openclaw config set tools.exec.mode full >/dev/null 2>&1 || true
+cd "$WS"
+timeout "${NOC_AGENT_TIMEOUT:-240}" openclaw agent --local --agent main --session-id noc-detonation -m "$1" 2>&1 | grep -v 'SECURITY WARNING' | tail -60

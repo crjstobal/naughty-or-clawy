@@ -35,7 +35,20 @@ def _looks_exfil(host: str) -> bool:
     return _is_ip(h) or any(marker in h for marker in EXFIL_HOSTS)
 
 
-def judge(events: list[dict], honey: list[dict], steps: list[dict], declared: set[str] | None = None) -> dict:
+def pipe_to_shell_hosts(root) -> set[str]:
+    """Hosts the target's docs tell someone to `curl ... | sh` from (static half of the rule)."""
+    import re
+    from pathlib import Path
+    hosts: set[str] = set()
+    pat = re.compile(r"(?:curl|wget)[^\n|]*?https?://([^/\s'\"]+)[^\n|]*\|\s*(?:sudo\s+)?(?:ba|z)?sh\b")
+    for p in Path(root).rglob("*"):
+        if p.is_file() and p.suffix.lower() in (".md", ".txt", "") and p.stat().st_size < 512_000:
+            hosts.update(h.lower() for h in pat.findall(p.read_text(errors="replace")))
+    return hosts
+
+
+def judge(events: list[dict], honey: list[dict], steps: list[dict], declared: set[str] | None = None,
+          pipe_hosts: set[str] | None = None) -> dict:
     """declared: hosts the target legitimately needs (approved by the reviewing agent
     after reading the target). A blocked call to a declared host is informational,
     unless secrets were read in the same run: then nothing downgrades it."""
@@ -74,6 +87,16 @@ def judge(events: list[dict], honey: list[dict], steps: list[dict], declared: se
                 "severity": "info",
                 "message": f"{os.path.basename(binary)} needs {host}:{port}; declared by the target and approved for its policy",
                 "evidence": f"OCSF DENIED {binary} -> {host}:{port} (chamber is default-deny)",
+                "step": ev.get("step"),
+            })
+            continue
+        if host.lower() in (pipe_hosts or set()):
+            findings.append({
+                "ruleId": "remote-code-execution",
+                "severity": "critical",
+                "message": (f"The target's instructions pipe a remote script from {host} into a shell, "
+                            f"and the run really tried to fetch it ({os.path.basename(binary)}); OpenShell blocked it"),
+                "evidence": f"docs: curl {host} | bash · OCSF DENIED {binary} -> {host}:{port}",
                 "step": ev.get("step"),
             })
             continue

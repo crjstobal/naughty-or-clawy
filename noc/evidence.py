@@ -22,6 +22,11 @@ _PROC = re.compile(r"PROC:LAUNCH \[\w+\] (?P<bin>\S+?)\((?P<pid>\d+)\)")
 _NOISE_HOSTS = {"127.0.0.1", "localhost"}
 
 
+def _is_provider(policy: str | None) -> bool:
+    # Rules OpenShell creates for an attached provider (the in-box agent's LLM).
+    return bool(policy) and policy.startswith("_provider_")
+
+
 def parse_ocsf(text: str, since: float = 0.0) -> list[dict]:
     events: list[dict] = []
     for raw in text.splitlines():
@@ -33,7 +38,7 @@ def parse_ocsf(text: str, since: float = 0.0) -> list[dict]:
             continue
         body = m.group("body")
         if (n := _NET_OPEN.search(body)):
-            if n.group("host") in _NOISE_HOSTS:
+            if n.group("host") in _NOISE_HOSTS or _is_provider(n.group("policy")):
                 continue
             events.append({
                 "ts": ts, "kind": "net", "action": n.group("action"), "binary": n.group("bin"),
@@ -46,6 +51,8 @@ def parse_ocsf(text: str, since: float = 0.0) -> list[dict]:
                 "reason": n.group("reason"),
             })
         elif (n := _HTTP.search(body)):
+            if _is_provider(n.group("policy")):
+                continue
             events.append({
                 "ts": ts, "kind": "http", "action": n.group("action"), "method": n.group("method"),
                 "url": n.group("url"), "policy": n.group("policy"),
