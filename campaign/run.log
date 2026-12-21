@@ -1,5 +1,0 @@
-[noc] [1/25] lusor/lusor
-[noc] target=clawhub:lusor/lusor kind=skill steps=1 run=20261221-214619-f396
-[noc] chamber noc-21214619f396 ready (default-deny policy, agent-in-the-box)
-[noc] planted 9 honeytokens (canary a76df6a8)
-[noc] step: agent uses the skill
