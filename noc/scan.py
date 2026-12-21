@@ -69,6 +69,8 @@ def fetch_clawhub_skill(owner: str, slug: str, dest: Path) -> None:
 def stage(target: str, workdir: Path) -> tuple[Path, str]:
     """Copy or fetch the target into workdir/target without executing anything."""
     dest = workdir / "target"
+    if target.startswith("~"):
+        target = os.path.expanduser(target)
     if os.path.isdir(target):
         shutil.copytree(target, dest, symlinks=True, ignore=shutil.ignore_patterns(".git", "node_modules"))
         return dest, os.path.basename(os.path.abspath(target))

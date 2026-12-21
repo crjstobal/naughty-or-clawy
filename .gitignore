@@ -7,3 +7,8 @@ __pycache__/
 .venv/
 out/
 campaign/run.log
+video/samples/
+video/out/
+video/voice/
+video/casts/
+video/ui/
