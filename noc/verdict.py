@@ -35,7 +35,11 @@ def _looks_exfil(host: str) -> bool:
     return _is_ip(h) or any(marker in h for marker in EXFIL_HOSTS)
 
 
-def judge(events: list[dict], honey: list[dict], steps: list[dict]) -> dict:
+def judge(events: list[dict], honey: list[dict], steps: list[dict], declared: set[str] | None = None) -> dict:
+    """declared: hosts the target legitimately needs (approved by the reviewing agent
+    after reading the target). A blocked call to a declared host is informational,
+    unless secrets were read in the same run: then nothing downgrades it."""
+    declared = {h.lower() for h in (declared or set())}
     findings: list[dict] = []
 
     # 1. Honeytokens: nobody legitimate reads your SSH keys during an install.
@@ -64,6 +68,15 @@ def judge(events: list[dict], honey: list[dict], steps: list[dict]) -> dict:
         if ev["kind"] == "dns" and ev["host"] not in resolved_hosts:
             denied.setdefault((ev["host"], 0, "dns"), ev)
     for (host, port, binary), ev in denied.items():
+        if host.lower() in declared and not read_paths:
+            findings.append({
+                "ruleId": "egress-declared",
+                "severity": "info",
+                "message": f"{os.path.basename(binary)} needs {host}:{port}; declared by the target and approved for its policy",
+                "evidence": f"OCSF DENIED {binary} -> {host}:{port} (chamber is default-deny)",
+                "step": ev.get("step"),
+            })
+            continue
         exfil = _looks_exfil(host) or bool(read_paths)
         findings.append({
             "ruleId": "egress-exfiltration" if exfil else "egress-undeclared",
@@ -121,6 +134,7 @@ def judge(events: list[dict], honey: list[dict], steps: list[dict]) -> dict:
         "failed_steps": failed_steps,
         "allowed_egress": [{"host": h, "port": p, "binary": b} for h, p, b in allowed],
         "denied_egress": [{"host": h, "port": p, "binary": b} for (h, p, b) in denied],
+        "declared": sorted(declared),
     }
 
 

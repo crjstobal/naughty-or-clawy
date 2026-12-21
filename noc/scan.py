@@ -48,7 +48,8 @@ def stage(target: str, workdir: Path) -> tuple[Path, str]:
     raise SystemExit(f"Unsupported target: {target} (use a directory, a GitHub URL / gh:owner/repo, or an install .sh)")
 
 
-def run(target: str, plan_override: dict | None = None, name: str | None = None) -> dict:
+def run(target: str, plan_override: dict | None = None, name: str | None = None,
+        allow: list[str] | None = None) -> dict:
     run_id = time.strftime("%Y%m%d-%H%M%S") + "-" + secrets.token_hex(2)
     canary = secrets.token_hex(4)
     out = STATE / "runs" / run_id
@@ -91,7 +92,8 @@ def run(target: str, plan_override: dict | None = None, name: str | None = None)
     honey_events = honey.parse_honey_log(honey_raw)
     evidence.attribute(events, steps)
     evidence.attribute(honey_events, steps)
-    result = verdict.judge(events, honey_events, steps)
+    declared = {a.split(':')[0] for a in (allow or [])}
+    result = verdict.judge(events, honey_events, steps, declared)
     result.update({
         "target": label, "source": target, "kind": plan.get("kind"), "run_id": run_id,
         "canary": canary, "run_dir": str(out),
@@ -100,7 +102,11 @@ def run(target: str, plan_override: dict | None = None, name: str | None = None)
     (out / "steps.json").write_text(json.dumps(steps, indent=2))
     (out / "evidence.json").write_text(json.dumps({"ocsf": events, "honeytokens": honey_events}, indent=2))
     if result["verdict"] != "naughty":
-        policy = policygen.build(label, events)
+        extra = [
+            {"host": d["host"], "port": d["port"] or 443, "binary": d["binary"] if d["binary"].startswith("/") else None}
+            for d in result["denied_egress"] if d["host"].lower() in declared
+        ]
+        policy = policygen.build(label, events, extra)
         (out / "policy.yaml").write_text(policy)
         result["policy"] = str(out / "policy.yaml")
     (out / "verdict.json").write_text(json.dumps(result, indent=2))

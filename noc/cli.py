@@ -1,6 +1,9 @@
 """noc: Naughty or Clawy command line.
 
-  noc scan <target> [--plan plan.json]   detonate and judge (dir, GitHub URL, gh:owner/repo, install.sh)
+  noc stage <target>                     copy/fetch a target into the agent's inbox + default plan (no execution)
+  noc scan <target> [--plan plan.json] [--allow host ...]
+                                         detonate and judge (dir, GitHub URL, gh:owner/repo, install.sh)
+  noc install <run_id> [--apply-policy]  install a clawy skill/plugin through OpenClaw and keep its policy
   noc plan <dir>                         print the default plan for a target
   noc gate                               OpenClaw security.installPolicy entry point (JSON on stdin/stdout)
   noc list                               the Naughty List and the Clawy shelf
@@ -22,12 +25,71 @@ FINDING_KEYS = ("ruleId", "severity", "message", "evidence")
 
 def cmd_scan(a) -> int:
     plan = json.loads(Path(a.plan).read_text()) if a.plan else None
-    result = scanmod.run(a.target, plan_override=plan, name=a.name)
+    result = scanmod.run(a.target, plan_override=plan, name=a.name, allow=a.allow)
     if a.json:
         print(json.dumps(result, indent=2))
     else:
         print(Path(result["run_dir"], "report.md").read_text())
     return {"clawy": 0, "suspicious": 10, "naughty": 20}[result["verdict"]]
+
+
+def cmd_stage(a) -> int:
+    import os, re, shutil
+    inbox = Path(os.environ.get("NOC_INBOX", Path.home() / ".openclaw/workspace-santa/inbox"))
+    inbox.mkdir(parents=True, exist_ok=True)
+    tmp = inbox / ".staging"
+    shutil.rmtree(tmp, ignore_errors=True)
+    tmp.mkdir()
+    staged, label = scanmod.stage(a.target, tmp)
+    slug = re.sub(r"[^\w.-]+", "-", label).strip("-") or "target"
+    dest = inbox / slug
+    shutil.rmtree(dest, ignore_errors=True)
+    shutil.move(str(staged), dest)
+    shutil.rmtree(tmp, ignore_errors=True)
+    plan = default_plan(str(dest))
+    plan_path = inbox / f"{slug}.plan.json"
+    plan_path.write_text(json.dumps(plan, indent=2))
+    files = sorted(str(p.relative_to(dest)) for p in dest.rglob("*") if p.is_file())
+    print(json.dumps({
+        "target": label, "staged_dir": str(dest), "plan": str(plan_path), "kind": plan["kind"],
+        "files": files[:200], "file_count": len(files),
+        "next": f"read the files, edit {plan_path.name} if needed, then: noc scan {dest} --plan {plan_path} [--allow host ...]",
+    }, indent=2))
+    return 0
+
+
+def cmd_install(a) -> int:
+    import shutil, subprocess
+    run_dir = scanmod.STATE / "runs" / a.run_id
+    result = json.loads((run_dir / "verdict.json").read_text())
+    if result["verdict"] == "naughty":
+        print(f"Refusing: {result['target']} is on the Naughty List ({result['reason']}).")
+        return 20
+    src = result["source"]
+    kind = result.get("kind")
+    cmd = ["openclaw", "plugins" if kind == "plugin" else "skills", "install", src]
+    if kind != "plugin":
+        cmd += ["--agent", a.agent]
+    if kind == "plugin":
+        cmd.append("--force")  # local path provenance; the install policy still runs
+    print("$ " + " ".join(cmd))
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
+    print((proc.stdout + proc.stderr).strip()[-3000:])
+    if proc.returncode != 0:
+        return proc.returncode
+    if result.get("policy"):
+        dest = scanmod.STATE / "policies" / f"{result['target'].split(':')[-1].replace('/', '_')}.yaml"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(result["policy"], dest)
+        print(f"🎁 least-privilege policy kept at {dest}")
+        if a.apply_policy:
+            out = subprocess.run(
+                ["openclaw", "config", "set", "plugins.entries.openshell.config.policy", str(dest)],
+                capture_output=True, text=True, timeout=120,
+            )
+            print((out.stdout + out.stderr).strip()[-500:])
+            print("OpenClaw's OpenShell sandbox now runs with this policy for new sessions.")
+    return 0
 
 
 def cmd_plan(a) -> int:
@@ -84,7 +146,11 @@ def cmd_show(a) -> int:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="noc", description="Naughty or Clawy: run it in OpenShell before you install it.")
     sub = p.add_subparsers(dest="cmd", required=True)
-    s = sub.add_parser("scan"); s.add_argument("target"); s.add_argument("--plan"); s.add_argument("--name"); s.add_argument("--json", action="store_true"); s.set_defaults(fn=cmd_scan)
+    s = sub.add_parser("stage"); s.add_argument("target"); s.set_defaults(fn=cmd_stage)
+    s = sub.add_parser("scan"); s.add_argument("target"); s.add_argument("--plan"); s.add_argument("--name")
+    s.add_argument("--allow", nargs="*", default=[], help="hosts the target legitimately needs (after review)")
+    s.add_argument("--json", action="store_true"); s.set_defaults(fn=cmd_scan)
+    s = sub.add_parser("install"); s.add_argument("run_id"); s.add_argument("--apply-policy", action="store_true"); s.add_argument("--agent", default="main"); s.set_defaults(fn=cmd_install)
     s = sub.add_parser("plan"); s.add_argument("target"); s.set_defaults(fn=cmd_plan)
     s = sub.add_parser("gate"); s.set_defaults(fn=cmd_gate)
     s = sub.add_parser("list"); s.set_defaults(fn=cmd_list)
