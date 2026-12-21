@@ -23,6 +23,14 @@ await page.goto(`http://127.0.0.1:18789/chat/${agent}`);
 await page.waitForTimeout(3000);
 await page.getByRole('button', { name: 'New session' }).first().click().catch(() => {});
 await page.waitForTimeout(2500);
+// Fresh conversation: OpenClaw's /new resets the session (cut out of the edit).
+{
+  const box = page.getByRole('textbox').last();
+  await box.click();
+  await page.keyboard.type('/new');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(12000);
+}
 mark('ready');
 
 const transcript = () => page.evaluate(() => document.querySelector('main')?.innerText || document.body.innerText);

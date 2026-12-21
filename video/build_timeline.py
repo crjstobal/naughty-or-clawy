@@ -40,7 +40,7 @@ def ui_slices(name, target):
     # The recorder waits 25 s of stillness before "reply done": the reply finished ~25 s earlier.
     finished = [d - 24 for d in done]
     slices, cursor = [], max(0, ready - 0.5)
-    hold = 3.5
+    hold = 4.6
     normal = []
     for s, f in zip(sent, finished):
         normal.append((cursor, s + 2.5))           # typing the prompt, sending
@@ -51,7 +51,7 @@ def ui_slices(name, target):
         nxt = [x for x in sent if x > s]
         if nxt:
             cursor = max(cursor, nxt[0] - 4.5)
-    fixed = sum(b - a for x in normal if x[0] != "ff" for a, b in [x])
+    fixed = sum((b - a) / (1 if abs((b - a) - hold) < 0.01 else 2) for x in normal if x[0] != "ff" for a, b in [x])
     ff_total = sum(x[2] - x[1] for x in normal if x[0] == "ff")
     ff_budget = max(2.0, target - fixed)
     rate = max(1.0, ff_total / ff_budget)
@@ -60,7 +60,8 @@ def ui_slices(name, target):
             if x[2] > x[1]:
                 slices.append({"from": round(x[1], 2), "to": round(x[2], 2), "rate": round(rate, 2)})
         elif x[1] > x[0]:
-            slices.append({"from": round(x[0], 2), "to": round(x[1], 2), "rate": 1})
+            typing = x[1] - x[0] > hold + 0.01 or x[0] == normal[0][0]
+            slices.append({"from": round(x[0], 2), "to": round(x[1], 2), "rate": 2 if typing else 1})
     return slices
 
 
@@ -79,10 +80,10 @@ def main():
     clawy = by["05-clawy"]
     scan, policy = cast_len("05-scan"), cast_len("05-policy")
     clawy["casts"] = [
-        {"file": "05-scan", "speed": round(max(1.0, scan / 9.0), 2), "seconds": 9.0},
-        {"file": "05-policy", "speed": 1, "seconds": round(policy or 4, 2)},
+        {"file": "05-scan", "speed": round(max(1.0, scan / 6.5), 2), "seconds": 6.5},
+        {"file": "05-policy", "speed": 1, "seconds": 4.0},
     ]
-    clawy["ui"] = {"file": "05-main", "slices": ui_slices("05-main", clawy["seconds"] - 9.5)}
+    clawy["ui"] = {"file": "05-main", "slices": ui_slices("05-main", clawy["seconds"] - sum(c["seconds"] for c in clawy["casts"]) - 0.3)}
     clawy["ocsf"] = "05-ocsf"
 
     camp = json.loads((V.parent / "campaign" / "clawhub-trending-2026-12-21.json").read_text())

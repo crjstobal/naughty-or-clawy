@@ -17,8 +17,101 @@
    "seconds": 23.92,
    "cast": {
     "file": "03-gate-install",
-    "speed": 1
+    "speed": 1.0
    }
+  },
+  {
+   "id": "04-santa",
+   "voice": "voice/04-santa.mp3",
+   "seconds": 26.66,
+   "ui": {
+    "file": "04-santa",
+    "slices": [
+     {
+      "from": 50.83,
+      "to": 58.88,
+      "rate": 2
+     },
+     {
+      "from": 58.88,
+      "to": 303.72,
+      "rate": 28.48
+     },
+     {
+      "from": 303.72,
+      "to": 308.32,
+      "rate": 1
+     },
+     {
+      "from": 328.29,
+      "to": 335.29,
+      "rate": 2
+     },
+     {
+      "from": 335.29,
+      "to": 359.09,
+      "rate": 28.48
+     },
+     {
+      "from": 359.09,
+      "to": 363.69,
+      "rate": 1
+     }
+    ]
+   }
+  },
+  {
+   "id": "05-clawy",
+   "voice": "voice/05-clawy.mp3",
+   "seconds": 29.53,
+   "casts": [
+    {
+     "file": "05-scan",
+     "speed": 1.19,
+     "seconds": 6.5
+    },
+    {
+     "file": "05-policy",
+     "speed": 1,
+     "seconds": 4.0
+    }
+   ],
+   "ui": {
+    "file": "05-main",
+    "slices": [
+     {
+      "from": 38.28,
+      "to": 45.74,
+      "rate": 2
+     },
+     {
+      "from": 45.74,
+      "to": 105.84,
+      "rate": 44.34
+     },
+     {
+      "from": 105.84,
+      "to": 110.44,
+      "rate": 1
+     },
+     {
+      "from": 131.86,
+      "to": 138.86,
+      "rate": 2
+     },
+     {
+      "from": 138.86,
+      "to": 180.87,
+      "rate": 44.34
+     },
+     {
+      "from": 180.87,
+      "to": 185.47,
+      "rate": 1
+     }
+    ]
+   },
+   "ocsf": "05-ocsf"
   },
   {
    "id": "06-campaign",
@@ -39,5 +132,5 @@
    "seconds": 8.87
   }
  ],
- "total": 96.79
+ "total": 152.98
 }
