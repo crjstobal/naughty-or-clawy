@@ -156,9 +156,19 @@ def run(target: str, plan_override: dict | None = None, name: str | None = None,
     (out / "steps.json").write_text(json.dumps(steps, indent=2))
     (out / "evidence.json").write_text(json.dumps({"ocsf": events, "honeytokens": honey_events}, indent=2))
     if result["verdict"] != "naughty":
+        # Approved hosts get the web ports only (or the port given as host:port) and real
+        # clients, never a shell: an agent probing with bash /dev/tcp is not a need.
+        ports_for = {}
+        for a in allow or []:
+            h, _, p = a.partition(":")
+            ports_for.setdefault(h.lower(), set()).update({int(p)} if p.isdigit() else {80, 443})
+        shells = {"bash", "sh", "dash", "zsh"}
         extra = [
-            {"host": d["host"], "port": d["port"] or 443, "binary": d["binary"] if d["binary"].startswith("/") else None}
-            for d in result["denied_egress"] if d["host"].lower() in declared
+            {"host": d["host"], "port": d["port"] or 443,
+             "binary": d["binary"] if d["binary"].startswith("/") and os.path.basename(d["binary"]) not in shells else None}
+            for d in result["denied_egress"]
+            if d["host"].lower() in declared and (d["port"] or 443) in ports_for.get(d["host"].lower(), {80, 443})
+            and os.path.basename(d["binary"]) not in shells
         ]
         policy = policygen.build(label, events, extra)
         (out / "policy.yaml").write_text(policy)

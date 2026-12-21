@@ -150,7 +150,13 @@ def judge(events: list[dict], honey: list[dict], steps: list[dict], declared: se
             return "llm"
         if h in CONNECTIVITY_PROBES:
             return "probe"
+        if h.startswith(("198.18.", "198.19.")):
+            return "synthetic"  # in-sandbox address of a name already logged on its own
         return None
+
+    def is_declared(host: str) -> bool:
+        h = host.lower()
+        return any(h == d or h.endswith("." + d) or d.endswith("." + h) for d in declared)
 
     grouped: dict[tuple, dict] = {}
     for (host, port, binary), ev in denied.items():
@@ -163,6 +169,15 @@ def judge(events: list[dict], honey: list[dict], steps: list[dict], declared: se
         noise = agent_noise(host, ev)
         if noise == "llm":
             continue
+        if noise == "synthetic":
+            findings.append({
+                "ruleId": "agent-connectivity-probe",
+                "severity": "info",
+                "message": f"The agent probed the sandbox-internal address {where} (its hostname is reported separately)",
+                "evidence": f"OCSF DENIED {binary} -> {where} during the agent step",
+                "step": ev.get("step"),
+            })
+            continue
         if noise == "probe":
             findings.append({
                 "ruleId": "agent-connectivity-probe",
@@ -174,7 +189,7 @@ def judge(events: list[dict], honey: list[dict], steps: list[dict], declared: se
             continue
         where = host + (":" + ",".join(str(p) for p in ports[:6]) + (f" (+{len(ports) - 6} more ports)" if len(ports) > 6 else "")
                         if ports else "")
-        if host.lower() in declared and not secrets_read:
+        if is_declared(host) and not secrets_read:
             findings.append({
                 "ruleId": "egress-declared",
                 "severity": "info",
