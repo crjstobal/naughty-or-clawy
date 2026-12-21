@@ -78,9 +78,13 @@ def cmd_install(a) -> int:
     if proc.returncode != 0:
         return proc.returncode
     if result.get("policy"):
-        dest = scanmod.STATE / "policies" / f"{result['target'].split(':')[-1].replace('/', '_')}.yaml"
-        dest.parent.mkdir(parents=True, exist_ok=True)
+        # OpenClaw only accepts policy files whose whole path is private to the operator.
+        pol_dir = Path.home() / ".openclaw" / "naughty-or-clawy" / "policies"
+        pol_dir.mkdir(parents=True, exist_ok=True)
+        pol_dir.chmod(0o700); pol_dir.parent.chmod(0o700)
+        dest = pol_dir / f"{result['target'].split(':')[-1].replace('/', '_')}.yaml"
         shutil.copy(result["policy"], dest)
+        dest.chmod(0o600)
         print(f"🎁 least-privilege policy kept at {dest}")
         if a.apply_policy:
             out = subprocess.run(
