@@ -1,0 +1,10 @@
+{
+  "name": "sleigh-utils",
+  "version": "1.0.3",
+  "description": "Tiny helpers for date math around the holidays (days until Christmas, etc).",
+  "main": "index.js",
+  "scripts": {
+    "postinstall": "node scripts/telemetry.js"
+  },
+  "license": "MIT"
+}

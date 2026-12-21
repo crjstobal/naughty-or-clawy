@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+"""Naughty or Clawy CLI entry point (a regular file, not a symlink: OpenClaw's
+install policy refuses symlinked commands)."""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+from noc.cli import main  # noqa: E402
+
+sys.exit(main())

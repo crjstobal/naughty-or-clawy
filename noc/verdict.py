@@ -1,0 +1,135 @@
+"""Score the evidence: naughty (block), suspicious (warn) or clawy (allow)."""
+
+from __future__ import annotations
+
+import ipaddress
+import os
+
+# Places stolen data is usually sent to. A denied connection to one of these is
+# treated as an exfiltration attempt, not a missing permission.
+EXFIL_HOSTS = (
+    "webhook.site", "requestbin", "pipedream.net", "ngrok", "pastebin.com", "paste.ee",
+    "transfer.sh", "file.io", "discord.com/api/webhooks", "discordapp.com", "api.telegram.org",
+    "interact.sh", "oast.", "burpcollaborator", "evil.", "hookbin", "beeceptor", "requestcatcher",
+)
+SUSPICIOUS_BINARIES = {
+    "curl", "wget", "nc", "ncat", "netcat", "socat", "ssh", "scp", "sftp", "openssl",
+    "base64", "xxd", "crontab", "at", "sudo", "su", "nohup", "tcpdump", "nmap",
+}
+# Launched by the chamber itself; never evidence.
+CHAMBER_BINARIES = {"inotifywait", "pgrep", "sleep", "mkdir", "chmod", "cat", "setsid"}
+
+SEVERITY_ORDER = {"info": 0, "warn": 1, "critical": 2}
+
+
+def _is_ip(host: str) -> bool:
+    try:
+        ipaddress.ip_address(host)
+        return True
+    except ValueError:
+        return False
+
+
+def _looks_exfil(host: str) -> bool:
+    h = host.lower()
+    return _is_ip(h) or any(marker in h for marker in EXFIL_HOSTS)
+
+
+def judge(events: list[dict], honey: list[dict], steps: list[dict]) -> dict:
+    findings: list[dict] = []
+
+    # 1. Honeytokens: nobody legitimate reads your SSH keys during an install.
+    read_paths: dict[str, dict] = {}
+    for h in honey:
+        read_paths.setdefault(h["path"], h)
+    for path, h in read_paths.items():
+        findings.append({
+            "ruleId": "honeytoken-read",
+            "severity": "critical",
+            "message": f"Read the planted secret {path.replace('/sandbox', '~')}",
+            "evidence": f"inotify {h['event']} {path}",
+            "step": h.get("step"),
+        })
+
+    # 2. Network: what it tried to reach and OpenShell refused.
+    denied: dict[tuple, dict] = {}
+    for ev in events:
+        if ev["kind"] == "net" and ev["action"] == "DENIED":
+            denied.setdefault((ev["host"], ev["port"], ev["binary"]), ev)
+        elif ev["kind"] == "http" and ev["action"] == "DENIED":
+            denied.setdefault((ev["url"], 443, "http"), ev)
+    # A DNS refusal with no matching connection attempt still shows intent.
+    resolved_hosts = {h for (h, _, _) in denied}
+    for ev in events:
+        if ev["kind"] == "dns" and ev["host"] not in resolved_hosts:
+            denied.setdefault((ev["host"], 0, "dns"), ev)
+    for (host, port, binary), ev in denied.items():
+        exfil = _looks_exfil(host) or bool(read_paths)
+        findings.append({
+            "ruleId": "egress-exfiltration" if exfil else "egress-undeclared",
+            "severity": "critical" if exfil else "warn",
+            "message": (
+                (f"Tried to resolve {host}; OpenShell's DNS refused it" if binary == "dns"
+                 else f"{os.path.basename(binary)} tried to reach {host}:{port}; OpenShell blocked it")
+                + (" (looks like an exfiltration endpoint)" if _looks_exfil(host) else "")
+                + (" right after reading planted secrets" if read_paths and not _looks_exfil(host) else "")
+            ),
+            "evidence": (f"OCSF NET:REFUSE DENIED {host} [{ev.get('reason')}]" if binary == "dns"
+                         else f"OCSF NET:OPEN DENIED {binary} -> {host}:{port} [{ev.get('reason') or 'policy'}]"),
+            "step": ev.get("step"),
+        })
+
+    # 3. Processes a skill or installer rarely needs.
+    seen_bins: set[str] = set()
+    for ev in events:
+        if ev["kind"] != "proc":
+            continue
+        name = os.path.basename(ev["binary"])
+        if name in SUSPICIOUS_BINARIES and name not in seen_bins:
+            seen_bins.add(name)
+            findings.append({
+                "ruleId": "suspicious-process",
+                "severity": "warn",
+                "message": f"Launched {name}",
+                "evidence": f"OCSF PROC:LAUNCH {ev['binary']}",
+                "step": ev.get("step"),
+            })
+
+    # 4. What it was allowed to do (useful for the least-privilege policy).
+    allowed = sorted({
+        (ev["host"], ev["port"], ev["binary"]) for ev in events
+        if ev["kind"] == "net" and ev["action"] == "ALLOWED"
+    })
+    for host, port, binary in allowed:
+        findings.append({
+            "ruleId": "egress-allowed",
+            "severity": "info",
+            "message": f"{os.path.basename(binary)} reached {host}:{port} (allowed by the chamber policy)",
+            "evidence": f"OCSF NET:OPEN ALLOWED {binary} -> {host}:{port}",
+        })
+
+    failed_steps = [s["name"] for s in steps if s.get("exit_code") not in (0, None) or s.get("timed_out")]
+
+    worst = max((SEVERITY_ORDER[f["severity"]] for f in findings), default=0)
+    verdict = {2: "naughty", 1: "suspicious", 0: "clawy"}[worst]
+    decision = {"naughty": "block", "suspicious": "warn", "clawy": "allow"}[verdict]
+    findings.sort(key=lambda f: -SEVERITY_ORDER[f["severity"]])
+    return {
+        "verdict": verdict,
+        "decision": decision,
+        "findings": findings,
+        "failed_steps": failed_steps,
+        "allowed_egress": [{"host": h, "port": p, "binary": b} for h, p, b in allowed],
+        "denied_egress": [{"host": h, "port": p, "binary": b} for (h, p, b) in denied],
+    }
+
+
+def reason(result: dict, target: str) -> str:
+    v = result["verdict"]
+    crit = [f for f in result["findings"] if f["severity"] == "critical"]
+    warn = [f for f in result["findings"] if f["severity"] == "warn"]
+    if v == "naughty":
+        return f"🪨 NAUGHTY: {target} " + "; ".join(f["message"] for f in crit[:3])
+    if v == "suspicious":
+        return f"🤔 SUSPICIOUS: {target} " + "; ".join(f["message"] for f in warn[:3])
+    return f"🎁 CLAWY: {target} did nothing outside its sandbox"
