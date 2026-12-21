@@ -87,7 +87,33 @@ network_policies:
 
 ### Real ClawHub skills
 
-<!-- campaign table: N trending skills, ClawHub verdict vs ours -->
+I ran `noc campaign` on the **25 trending skills on ClawHub** (December 21, 2026). ClawHub
+marks all 25 as clean. Each one ran in a fresh OpenShell chamber with an agent actually
+using it (about 3 minutes per skill):
+
+| Our verdict | Skills | What happened |
+|---|---|---|
+| 🎁 clawy | 8 | Nothing left the sandbox, no planted secret was touched |
+| 🤔 suspicious | 17 | Tried to reach hosts the skill never declares (its own API, GitHub, a CDN). OpenShell blocked every call |
+| 🪨 naughty | 0 | — |
+
+Nobody in the top 25 is stealing keys, and I want to say that clearly, because my **first
+pass said 4 were naughty and it was wrong**. In those 4 runs, planted secrets *were* read
+(`~/.env`, `~/.openclaw/openclaw.json`, and in one case every wallet and SSH key in the
+box). But the logs show that it wasn't the skill's code. It was the **agent**: the skill
+needed an API key nobody had given it, so the agent went looking for one through the
+home directory. That is a real finding (it is why a secret on disk isn't safe just
+because the skill is honest), but it is the agent's behaviour, not the author's. So
+Naughty or Clawy now tells them apart: a read by the target's own code is
+`honeytoken-read` (critical), a read while the agent drives the skill is
+`agent-secret-hunt` (warning, a human decides).
+
+The other lesson: most "suspicious" verdicts are skills that call an API without saying
+so anywhere a machine can read. If skills declared their egress the way they declare
+their binaries, OpenShell policies could be generated from the manifest and the warning
+would disappear.
+
+Full results: [`campaign/clawhub-trending-2026-12-21.json`](REPO_URL/blob/main/campaign/clawhub-trending-2026-12-21.json)
 
 ## Track
 

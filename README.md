@@ -55,8 +55,11 @@ kernel-level sandbox tell you what it tried.
    asked to use the skill for a normal request and follows its instructions.
 5. **Evidence**: OpenShell's OCSF log (who tried to reach what, and was denied) plus the
    honeytoken reads, attributed to the step that caused them.
-6. **Verdict**: honeytoken reads, blocked exfiltration, remote-installer execution and
-   MCP tool poisoning are critical (naughty); undeclared network needs are warnings.
+6. **Verdict**: honeytoken reads by the target's own code, blocked exfiltration,
+   remote-installer execution and MCP tool poisoning are critical (naughty); undeclared
+   network needs are warnings. Secrets opened by the in-box agent while it uses the skill
+   (agents go hunting for missing API keys on their own) are `agent-secret-hunt`
+   warnings, so an honest skill isn't called a thief for what the agent did.
 7. **Gift**: for clawy targets, a least-privilege OpenShell policy built from the
    connections it really made, scoped to the binary that made them.
 

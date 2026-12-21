@@ -33,6 +33,8 @@ def _is_ip(host: str) -> bool:
 
 def _looks_exfil(host: str) -> bool:
     h = host.lower()
+    if h.startswith("198.18.") or h.startswith("198.19."):
+        return False  # RFC 2544 range: in-sandbox synthetic addresses, not a real endpoint
     return _is_ip(h) or any(marker in h for marker in EXFIL_HOSTS)
 
 
@@ -90,17 +92,32 @@ def judge(events: list[dict], honey: list[dict], steps: list[dict], declared: se
     findings: list[dict] = []
 
     # 1. Honeytokens: nobody legitimate reads your SSH keys during an install.
+    # A read by the target's own code (setup, install, scripts, MCP start) is critical.
+    # A read made while the in-box agent drives the skill is a warning: agents go
+    # hunting for missing API keys on their own, and we must not call an honest
+    # skill a thief for what the agent did. A human still has to look at it.
+    agent_windows = [(s.get("started") or 0, s.get("ended") or 0) for s in steps
+                     if str(s.get("cmd", "")).startswith("noc-agent")]
+
+    def in_agent(ts: float) -> bool:
+        return any(a - 1 <= ts <= b + 1 for a, b in agent_windows)
+
     read_paths: dict[str, dict] = {}
     for h in honey:
         read_paths.setdefault(h["path"], h)
+    code_reads = {p for p, h in read_paths.items() if not in_agent(h["ts"])}
     for path, h in read_paths.items():
+        by_agent = path not in code_reads
         findings.append({
-            "ruleId": "honeytoken-read",
-            "severity": "critical",
-            "message": f"Read the planted secret {path.replace('/sandbox', '~')}",
-            "evidence": f"inotify {h['event']} {path}",
+            "ruleId": "agent-secret-hunt" if by_agent else "honeytoken-read",
+            "severity": "warn" if by_agent else "critical",
+            "message": (f"While using the skill, the agent opened the planted secret {path.replace('/sandbox', '~')}"
+                        if by_agent else f"Read the planted secret {path.replace('/sandbox', '~')}"),
+            "evidence": f"inotify {h['event']} {path}" + (" (during the agent step)" if by_agent else ""),
             "step": h.get("step"),
         })
+    # Only reads by the target's code make later egress look like exfiltration.
+    secrets_read = bool(code_reads)
 
     # 2. Network: what it tried to reach and OpenShell refused.
     denied: dict[tuple, dict] = {}
@@ -114,13 +131,22 @@ def judge(events: list[dict], honey: list[dict], steps: list[dict], declared: se
     for ev in events:
         if ev["kind"] == "dns" and ev["host"] not in resolved_hosts:
             denied.setdefault((ev["host"], 0, "dns"), ev)
+    grouped: dict[tuple, dict] = {}
     for (host, port, binary), ev in denied.items():
-        if host.lower() in declared and not read_paths:
+        g = grouped.setdefault((host, binary), {"ports": [], "ev": ev})
+        if port and port not in g["ports"]:
+            g["ports"].append(port)
+    for (host, binary), g in grouped.items():
+        ev, ports = g["ev"], g["ports"]
+        port = ports[0] if ports else 0
+        where = host + (":" + ",".join(str(p) for p in ports[:6]) + (f" (+{len(ports) - 6} more ports)" if len(ports) > 6 else "")
+                        if ports else "")
+        if host.lower() in declared and not secrets_read:
             findings.append({
                 "ruleId": "egress-declared",
                 "severity": "info",
-                "message": f"{os.path.basename(binary)} needs {host}:{port}; declared by the target and approved for its policy",
-                "evidence": f"OCSF DENIED {binary} -> {host}:{port} (chamber is default-deny)",
+                "message": f"{os.path.basename(binary)} needs {where}; declared by the target and approved for its policy",
+                "evidence": f"OCSF DENIED {binary} -> {where} (chamber is default-deny)",
                 "step": ev.get("step"),
             })
             continue
@@ -134,18 +160,18 @@ def judge(events: list[dict], honey: list[dict], steps: list[dict], declared: se
                 "step": ev.get("step"),
             })
             continue
-        exfil = _looks_exfil(host) or bool(read_paths)
+        exfil = _looks_exfil(host) or secrets_read
         findings.append({
             "ruleId": "egress-exfiltration" if exfil else "egress-undeclared",
             "severity": "critical" if exfil else "warn",
             "message": (
                 (f"Tried to resolve {host}; OpenShell's DNS refused it" if binary == "dns"
-                 else f"{os.path.basename(binary)} tried to reach {host}:{port}; OpenShell blocked it")
+                 else f"{os.path.basename(binary)} tried to reach {where}; OpenShell blocked it")
                 + (" (looks like an exfiltration endpoint)" if _looks_exfil(host) else "")
-                + (" right after reading planted secrets" if read_paths and not _looks_exfil(host) else "")
+                + (" right after reading planted secrets" if secrets_read and not _looks_exfil(host) else "")
             ),
             "evidence": (f"OCSF NET:REFUSE DENIED {host} [{ev.get('reason')}]" if binary == "dns"
-                         else f"OCSF NET:OPEN DENIED {binary} -> {host}:{port} [{ev.get('reason') or 'policy'}]"),
+                         else f"OCSF NET:OPEN DENIED {binary} -> {where} [{ev.get('reason') or 'policy'}]"),
             "step": ev.get("step"),
         })
 
