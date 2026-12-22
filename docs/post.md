@@ -68,7 +68,7 @@ To try it, use the commands in [Setup](#setup): `bin/noc scan <path | git url | 
 
 ## Demo
 
-{% embed VIDEO_URL %}
+{% embed https://player.mux.com/HhCl2ZPTyoo9cupHrYfqSpW01dHSfqWVIQfhS98oHwNw %}
 
 Everything in the video is a real run: real terminal output, real OpenClaw Control UI recordings, and OpenShell's own log replayed in sync with the chat.
 
