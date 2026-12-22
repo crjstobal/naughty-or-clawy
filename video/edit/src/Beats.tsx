@@ -258,10 +258,10 @@ const Live: React.FC<{ v: any }> = ({ v }) => {
           return (
             <div key={i} style={{ fontFamily: MONO, borderLeft: `4px solid ${col}`, paddingLeft: 14, opacity: e.t < 0 ? 0.55 : Math.min(1, age * 6),
               background: `rgba(${e.tone === 'red' ? '239,68,68' : '34,197,94'},${0.22 * fresh})`, borderRadius: 6, transform: `translateX(${(1 - Math.min(1, age * 6)) * 30}px)` }}>
-              <div style={{ fontSize: 24, color: col, fontWeight: e.tone === 'dim' ? 400 : 700 }}>
+              <div style={{ fontSize: 21, color: col, fontWeight: e.tone === 'dim' ? 400 : 700 }}>
                 {e.clock ? <span style={{ color: C.dim, fontWeight: 400 }}>{e.clock}  </span> : null}{main}
               </div>
-              {why ? <div style={{ fontSize: 19, color: C.dim }}>({why}</div> : null}
+              {why ? <div style={{ fontSize: 18, color: C.dim }}>({why}</div> : null}
             </div>
           );
         })}
