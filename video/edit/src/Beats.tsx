@@ -1,5 +1,5 @@
 import React from 'react';
-import { AbsoluteFill, Audio, Img, Series, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, Audio, Img, OffthreadVideo, Series, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import beats from '../../beats.json';
 import { C, FPS, MONO, SANS } from './theme';
 
@@ -216,6 +216,60 @@ const Crop: React.FC<{ v: any }> = ({ v }) => {
   );
 };
 
+
+// Real Control UI recording (re-timed by build_live.py) + the real OpenShell log, line by line, in sync.
+const POLICY: Record<string, string> = {
+  main: 'policy: api.open-meteo.com:443, python3.12 only · everything else denied',
+  santa: 'policy: the agent\'s LLM provider only · everything else denied',
+  exec: 'tools.exec allowlist: noc · nothing else runs',
+};
+
+const Live: React.FC<{ v: any }> = ({ v }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const t = frame / fps;
+  const seg = v.speeds.find((s: any) => t >= s.from && t < s.to) ?? v.speeds[v.speeds.length - 1];
+  const shown = v.events.filter((e: any) => e.t <= t).slice(-9);
+  const BOX = 920;
+  const k = BOX / v.crop[3];
+  return (
+    <AbsoluteFill>
+      <div style={{ position: 'absolute', left: 60, top: 110, width: v.crop[2] * k, height: BOX, borderRadius: 18, overflow: 'hidden',
+        border: `1px solid ${C.border}`, boxShadow: '0 30px 80px rgba(0,0,0,.5)', background: '#fff' }}>
+        <OffthreadVideo src={staticFile(v.clip)} muted style={{ width: '100%', height: '100%' }} />
+        <div style={{ position: 'absolute', left: 18, top: 16, fontFamily: MONO, fontSize: 24, fontWeight: 700, padding: '6px 14px', borderRadius: 10,
+          background: seg.x >= 1.5 ? 'rgba(15,23,42,.85)' : 'rgba(22,101,52,.85)', color: '#fff', opacity: seg.x < 0.95 ? 0 : 1 }}>
+          {seg.x >= 1.5 ? `⏩ ${Math.round(seg.x)}×` : '● real time'}
+        </div>
+      </div>
+      <div style={{ position: 'absolute', left: 60 + v.crop[2] * k + 40, right: 60, top: 110, height: BOX, background: '#0d1117', borderRadius: 18,
+        border: `1px solid ${C.border}`, padding: '26px 30px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ fontSize: 30, fontWeight: 800, color: v.log === 'exec' ? C.snow : C.nvidia }}>{v.panel}</div>
+          <div style={{ fontFamily: MONO, fontSize: 22, color: C.red, opacity: 0.55 + 0.45 * Math.sin(t * 5) }}>● LIVE</div>
+        </div>
+        <div style={{ fontFamily: MONO, fontSize: 21, color: C.dim, borderBottom: `1px solid ${C.border}`, paddingBottom: 14 }}>{POLICY[v.log]}</div>
+        {shown.length === 0 ? <div style={{ fontFamily: MONO, fontSize: 22, color: C.dim }}>waiting for the agent…</div> : null}
+        {shown.map((e: any, i: number) => {
+          const age = e.t < 0 ? 99 : t - e.t;
+          const fresh = Math.max(0, 1 - age / 1.2);
+          const [main, why] = e.text.split('   (');
+          const col = e.tone === 'green' ? C.green : e.tone === 'red' ? C.red : C.dim;
+          return (
+            <div key={i} style={{ fontFamily: MONO, borderLeft: `4px solid ${col}`, paddingLeft: 14, opacity: e.t < 0 ? 0.55 : Math.min(1, age * 6),
+              background: `rgba(${e.tone === 'red' ? '239,68,68' : '34,197,94'},${0.22 * fresh})`, borderRadius: 6, transform: `translateX(${(1 - Math.min(1, age * 6)) * 30}px)` }}>
+              <div style={{ fontSize: 24, color: col, fontWeight: e.tone === 'dim' ? 400 : 700 }}>
+                {e.clock ? <span style={{ color: C.dim, fontWeight: 400 }}>{e.clock}  </span> : null}{main}
+              </div>
+              {why ? <div style={{ fontSize: 19, color: C.dim }}>({why}</div> : null}
+            </div>
+          );
+        })}
+      </div>
+    </AbsoluteFill>
+  );
+};
+
 const Outro: React.FC = () => (
   <Center gap={24}>
     <In><div style={{ fontSize: 120, fontWeight: 900 }}>🎅 Naughty <span style={{ color: C.dim }}>or</span> <span style={{ color: C.green }}>Clawy</span></div></In>
@@ -226,7 +280,7 @@ const Outro: React.FC = () => (
 
 const VISUALS: Record<string, React.FC<{ v: any }>> = {
   cards: Cards, count: Count, files: Files, statement: Statement, title: Title as any, command: Command, icons: Icons, split: Split,
-  shell: Shell, verdicts: Verdicts as any, term: Term, yaml: Yaml, crop: Crop, outro: Outro as any,
+  shell: Shell, verdicts: Verdicts as any, term: Term, yaml: Yaml, crop: Crop, live: Live, outro: Outro as any,
 };
 
 const Snow: React.FC = () => {
@@ -241,7 +295,7 @@ const Snow: React.FC = () => {
   );
 };
 
-export const beatFrames = (b: any) => Math.round((b.seconds + beats.gap) * FPS);
+export const beatFrames = (b: any) => Math.round((b.seconds + beats.gap + (b.hold ?? 0)) * FPS);
 export const totalFrames = beats.beats.reduce((s: number, b: any) => s + beatFrames(b), 0);
 
 export const BeatsVideo: React.FC = () => (

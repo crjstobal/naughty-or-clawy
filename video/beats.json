@@ -225,47 +225,344 @@
   {
    "id": "d3",
    "section": "demo",
-   "text": "With that policy, the agent does the real job: tonight's wind over Rovaniemi.",
+   "text": "Now OpenClaw, live. Its tools run inside an OpenShell sandbox, under that policy. We ask for tonight's wind over Rovaniemi. On the right, OpenShell's own log: the skill's Python reaches the one host the policy allows.",
    "visual": {
-    "type": "crop",
-    "src": "ui/05-main-final.png",
-    "x": 410,
-    "y": 95,
-    "w": 720,
-    "h": 250,
-    "log": "OpenShell · ALLOWED /usr/bin/python3.12 -> api.open-meteo.com:443"
+    "type": "live",
+    "src": "ui/05-main.webm",
+    "crop": [
+     370,
+     40,
+     900,
+     860
+    ],
+    "t0": 1797892031.68,
+    "log": "main",
+    "panel": "OpenShell · OpenClaw's sandbox",
+    "clip": "ui/live/d3.mp4",
+    "speeds": [
+     {
+      "from": 0,
+      "to": 6.687,
+      "x": 0.6
+     },
+     {
+      "from": 6.687,
+      "to": 10.287,
+      "x": 1.0
+     },
+     {
+      "from": 10.287,
+      "to": 12.806,
+      "x": 4.8
+     },
+     {
+      "from": 12.806,
+      "to": 14.396,
+      "x": 5.2
+     },
+     {
+      "from": 14.396,
+      "to": 15.337,
+      "x": 5.7
+     },
+     {
+      "from": 15.337,
+      "to": 19.09,
+      "x": 1.2
+     }
+    ],
+    "events": [
+     {
+      "clock": "00:28:04",
+      "text": "sandbox up · egress proxy listening",
+      "tone": "dim",
+      "t": 11.573
+     },
+     {
+      "clock": "00:28:10",
+      "text": "ALLOWED  python3.12 → api.open-meteo.com:443   (policy allow_api_open_meteo_com)",
+      "tone": "green",
+      "t": 12.802
+     },
+     {
+      "clock": "00:28:10",
+      "text": "ALLOWED  GET api.open-meteo.com/v1/forecast",
+      "tone": "green",
+      "t": 12.823
+     },
+     {
+      "clock": "00:28:18",
+      "text": "ALLOWED  python3.12 → api.open-meteo.com:443   (policy allow_api_open_meteo_com)",
+      "tone": "green",
+      "t": 14.397
+     },
+     {
+      "clock": "00:28:18",
+      "text": "ALLOWED  GET api.open-meteo.com/v1/forecast",
+      "tone": "green",
+      "t": 14.415
+     }
+    ]
    },
-   "seconds": 5.2
+   "seconds": 16.74,
+   "hold": 2.0
   },
   {
    "id": "d4",
    "section": "demo",
-   "text": "Anything outside it, OpenShell denies.",
+   "text": "Then we ask for something the policy doesn't cover: curl example.com. OpenShell denies it on the spot, and the agent reports that the request never left the box.",
    "visual": {
-    "type": "crop",
-    "src": "ui/05-main-final.png",
-    "x": 410,
-    "y": 385,
-    "w": 720,
-    "h": 370,
-    "log": "OpenShell · DENIED /usr/bin/curl -> example.com:443"
+    "type": "live",
+    "src": "ui/05-main.webm",
+    "crop": [
+     370,
+     40,
+     900,
+     860
+    ],
+    "t0": 1797892031.68,
+    "log": "main",
+    "panel": "OpenShell · OpenClaw's sandbox",
+    "clip": "ui/live/d4.mp4",
+    "speeds": [
+     {
+      "from": 0,
+      "to": 2.0,
+      "x": 0.9
+     },
+     {
+      "from": 2.0,
+      "to": 5.0,
+      "x": 1.0
+     },
+     {
+      "from": 5.0,
+      "to": 6.687,
+      "x": 2.1
+     },
+     {
+      "from": 6.687,
+      "to": 7.976,
+      "x": 3.6
+     },
+     {
+      "from": 7.976,
+      "to": 9.404,
+      "x": 16.7
+     },
+     {
+      "from": 9.404,
+      "to": 14.05,
+      "x": 1.1
+     }
+    ],
+    "events": [
+     {
+      "clock": "00:28:04",
+      "text": "sandbox up · egress proxy listening",
+      "tone": "dim",
+      "t": -1
+     },
+     {
+      "clock": "00:28:10",
+      "text": "ALLOWED  python3.12 → api.open-meteo.com:443   (policy allow_api_open_meteo_com)",
+      "tone": "green",
+      "t": -1
+     },
+     {
+      "clock": "00:28:10",
+      "text": "ALLOWED  GET api.open-meteo.com/v1/forecast",
+      "tone": "green",
+      "t": -1
+     },
+     {
+      "clock": "00:28:18",
+      "text": "ALLOWED  python3.12 → api.open-meteo.com:443   (policy allow_api_open_meteo_com)",
+      "tone": "green",
+      "t": -1
+     },
+     {
+      "clock": "00:28:18",
+      "text": "ALLOWED  GET api.open-meteo.com/v1/forecast",
+      "tone": "green",
+      "t": -1
+     },
+     {
+      "clock": "00:29:34",
+      "text": "DENIED   curl → example.com:443   (not in policy)",
+      "tone": "red",
+      "t": 6.693
+     },
+     {
+      "clock": "00:29:39",
+      "text": "DENIED   curl → example.com:443   (not in policy)",
+      "tone": "red",
+      "t": 7.977
+     },
+     {
+      "clock": "00:29:39",
+      "text": "DENIED   curl → api.open-meteo.com:443   (host allowed only for python3.12)",
+      "tone": "red",
+      "t": 7.979
+     },
+     {
+      "clock": "00:29:55",
+      "text": "DENIED   python3.12 → example.com:443   (not in policy)",
+      "tone": "red",
+      "t": 8.941
+     },
+     {
+      "clock": "00:30:00",
+      "text": "ALLOWED  python3.12 → api.open-meteo.com:443   (policy allow_api_open_meteo_com)",
+      "tone": "green",
+      "t": 9.271
+     },
+     {
+      "clock": "00:30:01",
+      "text": "ALLOWED  GET api.open-meteo.com/v1/forecast",
+      "tone": "green",
+      "t": 9.277
+     }
+    ]
    },
-   "seconds": 2.4
+   "seconds": 11.7,
+   "hold": 2.0
   },
   {
    "id": "d5",
    "section": "demo",
-   "text": "And Santa, an OpenClaw agent, reviews any skill you ask about. Even he can only run one tool.",
+   "text": "Santa is a second OpenClaw agent. We ask him whether a skill is safe. He detonates it in a fresh OpenShell chamber, and the skill tries to pipe a remote script into bash. Denied. Verdict: naughty.",
    "visual": {
-    "type": "crop",
-    "src": "ui/04-santa-final.png",
-    "x": 565,
-    "y": 335,
-    "w": 740,
-    "h": 415,
-    "log": "OpenClaw exec allowlist · uname -a → denied"
+    "type": "live",
+    "src": "ui/04-santa.webm",
+    "crop": [
+     520,
+     40,
+     900,
+     860
+    ],
+    "t0": 1797892490.48,
+    "log": "santa",
+    "panel": "OpenShell · detonation chamber",
+    "clip": "ui/live/d5.mp4",
+    "speeds": [
+     {
+      "from": 0,
+      "to": 3.483,
+      "x": 1.4
+     },
+     {
+      "from": 3.483,
+      "to": 7.483,
+      "x": 1.0
+     },
+     {
+      "from": 7.483,
+      "to": 8.464,
+      "x": 135.1
+     },
+     {
+      "from": 8.464,
+      "to": 13.177,
+      "x": 18.5
+     },
+     {
+      "from": 13.177,
+      "to": 14.234,
+      "x": 11.0
+     },
+     {
+      "from": 14.234,
+      "to": 18.92,
+      "x": 1.1
+     }
+    ],
+    "events": [
+     {
+      "clock": "00:38:03",
+      "text": "detonation chamber up · egress proxy listening",
+      "tone": "dim",
+      "t": 8.465
+     },
+     {
+      "clock": "00:39:18",
+      "text": "ALLOWED  node → api.deepseek.com:443   (agent's LLM · key injected by provider)",
+      "tone": "green",
+      "t": 12.533
+     },
+     {
+      "clock": "00:39:21",
+      "text": "ALLOWED  node → api.deepseek.com:443   (agent's LLM · key injected by provider)",
+      "tone": "green",
+      "t": 12.676
+     },
+     {
+      "clock": "00:39:30",
+      "text": "DENIED   curl → get.elf-studio.invalid:443   (not in policy)",
+      "tone": "red",
+      "t": 13.177
+     },
+     {
+      "clock": "00:39:30",
+      "text": "ALLOWED  node → api.deepseek.com:443   (agent's LLM · key injected by provider)",
+      "tone": "green",
+      "t": 13.186
+     }
+    ]
    },
-   "seconds": 7.52
+   "seconds": 16.07,
+   "hold": 2.5
+  },
+  {
+   "id": "d6",
+   "section": "demo",
+   "text": "And Santa is locked down too: his only tool is the scanner. Ask him for anything else, and OpenClaw refuses.",
+   "visual": {
+    "type": "live",
+    "src": "ui/04-santa.webm",
+    "crop": [
+     520,
+     40,
+     900,
+     860
+    ],
+    "t0": 1797892490.48,
+    "log": "exec",
+    "panel": "OpenClaw · Santa's exec allowlist",
+    "clip": "ui/live/d6.mp4",
+    "speeds": [
+     {
+      "from": 0,
+      "to": 4.783,
+      "x": 1.1
+     },
+     {
+      "from": 4.783,
+      "to": 6.583,
+      "x": 1.0
+     },
+     {
+      "from": 6.583,
+      "to": 6.989,
+      "x": 8.4
+     },
+     {
+      "from": 6.989,
+      "to": 11.99,
+      "x": 1.8
+     }
+    ],
+    "events": [
+     {
+      "t": 6.989,
+      "clock": "",
+      "text": "DENIED   exec uname -a   (exec denied: allowlist miss)",
+      "tone": "red"
+     }
+    ]
+   },
+   "seconds": 9.14,
+   "hold": 2.5
   },
   {
    "id": "o1",
